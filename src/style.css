@@ -826,6 +826,10 @@ input.score {
   :root {
     font-size: 14px;
   }
+  /* Titre sur toute la largeur ; boutons (navigation, actions) en dessous */
+  .titre-page h1 {
+    flex-basis: 100%;
+  }
   main {
     padding: 0.75rem 0.6rem 3rem;
   }
@@ -1292,4 +1296,47 @@ details.avance {
 details.avance summary {
   cursor: pointer;
   color: var(--encre-douce);
+}
+
+/* Navigation entre tournois */
+.nav-tournois {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.nav-tournoi {
+  padding: 0.3rem 0.6rem;
+  line-height: 1;
+}
+.nav-tournoi.inactif {
+  opacity: 0.35;
+  cursor: default;
+}
+.nav-tournoi.inactif:hover {
+  border-color: var(--ligne);
+}
+.nav-position {
+  font-size: 0.85rem;
+  color: var(--encre-douce);
+  min-width: 3.6em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Numéro de chandail du joueur */
+.chandail {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.9em;
+  height: 1.9em;
+  padding: 0 0.3em;
+  margin-right: 0.45em;
+  border-radius: 0.45em 0.45em 0.7em 0.7em;
+  background: var(--encre);
+  color: var(--mousse);
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 0.75em;
+  font-weight: 750;
+  vertical-align: 0.12em;
+  box-shadow: inset 0 -3px 0 var(--ambre);
 }

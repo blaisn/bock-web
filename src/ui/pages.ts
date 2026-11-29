@@ -96,7 +96,7 @@ export function pageJoueur(id: number): Child {
   return h(
     'div',
     null,
-    titre(h('span', null, j.nomCourt, ' ', h('small', null, j.nom)), store.saisie ? h('button', { type: 'button', onclick: () => editerJoueur(j) }, 'Modifier') : null, h('a', { href: `#/face/${id}`, class: 'bouton' }, 'Face-à-face')),
+    titre(h('span', null, h('span', { class: 'chandail', title: `Numéro de chandail (identifiant ${j.id})` }, j.id), j.nomCourt, ' ', h('small', null, j.nom)), store.saisie ? h('button', { type: 'button', onclick: () => editerJoueur(j) }, 'Modifier') : null, h('a', { href: `#/face/${id}`, class: 'bouton' }, 'Face-à-face')),
     j.remarque ? h('p', { class: 'pre' }, j.remarque) : null,
     tout
       ? h(
