@@ -112,7 +112,17 @@ const ordinal = (r: number) => (r === 1 ? '1er' : `${r}e`);
  *  - Saison : rang normalisé (points) et moyenne mobile sur 3 participations (ligne), ★ = champion
  *  - Séries : niveau atteint, en escalier ; 🏆 = champion des séries, 🚽 = champion de la consolation
  */
-export function graphiqueEvolution(etapes: EtapeParcours[]): Child {
+/** Ce que le graphique d'évolution utilise d'une étape (joueur ou division) */
+export type EtapeEvolution = Pick<EtapeParcours, 'tournoi' | 'present' | 'norm' | 'niveauSeries' | 'champSaison' | 'champSeries' | 'champConsolation'>;
+
+export interface OptionsEvolution<E extends EtapeEvolution> {
+  /** Ligne « Saison » de l'infobulle */
+  infoSaison?: (e: E) => string;
+  /** Sous-titre du graphique */
+  sousTitre?: string;
+}
+
+export function graphiqueEvolution<E extends EtapeEvolution>(etapes: E[], options: OptionsEvolution<E> = {}): Child {
   const n = etapes.length;
   const G = 92; // marge gauche (libellés)
   const D = 14;
@@ -207,7 +217,8 @@ export function graphiqueEvolution(etapes: EtapeParcours[]): Child {
       const lignes: Child[] = [h('b', null, `${t.date.slice(0, 4)} · ${t.lieu}`)];
       if (!e.present) lignes.push(h('span', null, 'Absent'));
       else {
-        lignes.push(h('span', null, `Saison : ${ordinal(e.rang!)} sur ${e.nbParticipants}${e.champSaison ? ' ★' : ''}`));
+        const ep = e as unknown as EtapeParcours;
+        lignes.push(h('span', null, options.infoSaison ? options.infoSaison(e) : `Saison : ${ordinal(ep.rang!)} sur ${ep.nbParticipants}${e.champSaison ? ' ★' : ''}`));
         if (e.niveauSeries !== undefined) lignes.push(h('span', null, e.niveauSeries === HORS_SERIES ? 'Séries : non qualifié' : `Séries : ${NIVEAUX_SERIES[e.niveauSeries].toLowerCase()}${e.champSeries ? ' 🏆' : ''}`));
         if (e.champConsolation) lignes.push(h('span', null, 'Champion de la consolation 🚽'));
       }
@@ -230,7 +241,7 @@ export function graphiqueEvolution(etapes: EtapeParcours[]): Child {
   });
 
   conteneur.append(
-    h('figcaption', null, h('b', null, 'Évolution'), h('small', null, 'rang de saison (points) et moyenne des 3 dernières participations (ligne) · résultat en séries (escalier)')),
+    h('figcaption', null, h('b', null, 'Évolution'), h('small', null, options.sousTitre ?? 'rang de saison (points) et moyenne des 3 dernières participations (ligne) · résultat en séries (escalier)')),
     h('div', { class: 'ev-cadre' }, h('div', { class: 'defile-graphique' }, racine), bulle),
   );
   return conteneur;

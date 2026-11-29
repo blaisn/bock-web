@@ -1,4 +1,5 @@
-import { nom, nomCourt } from '../calc';
+import { HORS_SERIES, NIVEAUX_SERIES, nom, nomCourt } from '../calc';
+import type { TypeMatch } from '../model';
 import { h, type Child } from '../dom';
 import { cote, type Fiche, pourcentPoints } from '../engine/fiche';
 import { signe, trois } from '../format';
@@ -140,3 +141,19 @@ export function tableTriable<T>(
     : null;
   return h('div', { class: 'defile' }, h('table', { class: 'donnees' }, h('thead', null, h('tr', null, ths)), tbody, pied));
 }
+
+/** Résultat dans un tableau (indice dans NIVEAUX_SERIES) */
+export const resultatTableau = (niveau: number | undefined, type: 'séries' | 'consolation', joue = true): Child => {
+  if (niveau === undefined) return joue ? h('span', { class: 'discret', title: 'Résultat inconnu (résultats incomplets ou pas encore joués)' }, '?') : '';
+  if (niveau === HORS_SERIES) return '';
+  if (niveau === 0) return type === 'séries' ? '🏆 Champion' : [iconeConsolation(), ' Champion'];
+  return NIVEAUX_SERIES[niveau];
+};
+
+/** Filtres de type de match (à vie, face-à-face, divisions) */
+export const FILTRES_TYPES: [string, TypeMatch[]][] = [
+  ['Tous les matchs', ['Saison', 'Séries', 'Finale', 'Consolation']],
+  ['Saison', ['Saison']],
+  ['Séries (et finales)', ['Séries', 'Finale']],
+  ['Consolation', ['Consolation']],
+];

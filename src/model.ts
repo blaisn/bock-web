@@ -31,9 +31,18 @@ export interface Tournoi {
   championsInscrits?: { saison?: number | null; series?: number | null; consolation?: number | null };
 }
 
+/** Division (essentiellement géographique) à laquelle un joueur appartient lors d'un tournoi */
+export interface Division {
+  id: number;
+  nom: string;
+  remarque?: string | null;
+}
+
 export interface Participation {
   tournoi: number;
   joueur: number;
+  /** Division du joueur pour ce tournoi (un joueur peut changer de division au fil des ans) */
+  division?: number | null;
   /** Rang imposé manuellement, par type de classement */
   rangForce?: Partial<Record<'Saison' | 'Séries' | 'Consolation', number>>;
   remarque?: string | null;
@@ -61,6 +70,8 @@ export interface BockData {
   /** Horodatage de la dernière modification (ISO) */
   modifie?: string;
   joueurs: Joueur[];
+  /** Absent des données antérieures aux divisions */
+  divisions?: Division[];
   tournois: Tournoi[];
   participations: Participation[];
   matchs: Match[];

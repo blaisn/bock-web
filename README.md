@@ -119,6 +119,15 @@ Règles de suppression :
 
 Le calcul du CAS et les données qui le servaient (poids, volume, alcool) n'ont pas été repris.
 
+## Divisions
+
+Des divisions (essentiellement géographiques) peuvent être définies dans ⚙ Réglages (poste de saisie). Chaque **participation** d'un joueur à un tournoi peut être associée à une division : un joueur peut donc changer de division au fil des ans.
+
+- **Affectation** : l'outil « Affecter un joueur à une division » des Réglages s'applique à toutes les participations d'un joueur sur une période de tournois, ce qui est pratique pour l'historique. La division se modifie aussi tournoi par tournoi dans la fenêtre des participants, et un nouveau tournoi reprend la dernière division de chaque joueur.
+- **Onglet Divisions** : la liste des divisions et leurs stats, puis la fiche d'une division (fiche à vie, tartes, évolution, tournoi par tournoi, joueurs).
+- **Convention** : la fiche d'une division additionne celles de ses joueurs. Un match entre deux joueurs d'une même division compte pour une victoire et une défaite de la division.
+- **Intégrité** : le nom d'une division est unique, et une division utilisée ne peut pas être supprimée.
+
 ## Mise en ligne sur S3
 
 1. **Créer le bucket**, par exemple dans `ca-central-1`, puis le configurer pour une lecture publique **par politique** :

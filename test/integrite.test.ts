@@ -28,6 +28,13 @@ describe('Intégrité', () => {
     ['position manquante', (d) => delete d.matchs.find((m) => m.tournoi === 38 && m.type === 'Séries')!.ronde, /position/],
     ['trop de joueurs en séries', (d) => (d.tournois.find((t) => t.id === 38)!.nbJoueursSeries = 9), /joueurs en séries/],
     ['tournoi supprimé avec ses matchs', (d) => (d.tournois = d.tournois.filter((t) => t.id !== 38)), /tournoi inexistant/],
+    ['division en double', (d) => (d.divisions = [{ id: 1, nom: 'Beauce' }, { id: 1, nom: 'Québec' }]), /Division no 1 en double/],
+    ['nom de division en double', (d) => (d.divisions = [{ id: 1, nom: 'Beauce' }, { id: 2, nom: 'beauce' }]), /en double/],
+    ['participation → division', (d) => (d.participations[0].division = 9), /division inexistante/],
+    ['division supprimée encore utilisée', (d) => {
+      d.divisions = [];
+      d.participations[0].division = 1;
+    }, /division inexistante/],
     ['joueur supprimé avec ses matchs', (d) => (d.joueurs = d.joueurs.filter((j) => j.id !== 1)), /joueur inexistant/],
   ];
   for (const [nom, modif, attendu] of cas) {

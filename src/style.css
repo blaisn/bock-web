@@ -1346,3 +1346,27 @@ table.donnees tfoot td {
   border-top: 2px solid var(--ligne);
   border-bottom: 0;
 }
+
+/* Réglages : divisions */
+.boutons.serres {
+  margin: 0;
+  gap: 0.3rem;
+  flex-wrap: nowrap;
+}
+.affectation {
+  margin-top: 1.2rem;
+  padding: 0.9rem 1rem;
+  background: var(--papier);
+  border-radius: var(--rayon);
+  box-shadow: var(--ombre);
+}
+.affectation h3 {
+  margin-top: 0;
+}
+
+/* Fiche d'une division */
+td.membres {
+  white-space: normal;
+  min-width: 9em;
+  max-width: 18em;
+}

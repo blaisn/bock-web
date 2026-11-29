@@ -1,5 +1,5 @@
 // Pages : tournois, joueurs, fiche d'un joueur, classement à vie, face-à-face, matchs
-import { champions, classement, faceAFace, type FaceAFace, HORS_SERIES, historiqueJoueur, joueur, NIVEAUX_SERIES, parcoursJoueur, nom, nomCourt, statsVie, type StatsVie, tournoisRecentsDabord } from '../calc';
+import { champions, classement, divisionParticipation, divisions, faceAFace, type FaceAFace, historiqueJoueur, joueur, parcoursJoueur, nom, nomCourt, statsVie, type StatsVie, tournoisRecentsDabord } from '../calc';
 import { avis, h, modale, type Child } from '../dom';
 import { blocageMatch } from '../engine/integrite';
 import { cote, type Fiche, ficheVide, pourcentPoints } from '../engine/fiche';
@@ -10,9 +10,11 @@ import type { Joueur, Match, TypeMatch } from '../model';
 const memeMatch = (p: Match, q: Match) =>
   p.tournoi === q.tournoi && p.type === q.type && p.gagnant === q.gagnant && p.perdant === q.perdant && p.ronde === q.ronde && p.idMatch === q.idMatch;
 import { store } from '../store';
-import { type Colonne, colonnesFiche, colonnesTitres, iconeConsolation, lienJoueur, lienTournoi, tableTriable, tdFiche, thFiche, titre } from './commun';
+import { type Colonne, colonnesFiche, colonnesTitres, FILTRES_TYPES, iconeConsolation, resultatTableau, lienJoueur, lienTournoi, tableTriable, tdFiche, thFiche, titre } from './commun';
 import { editerJoueur, nouveauTournoi } from './edition';
 import { graphiqueEvolution, graphiquesFiche } from './graphiques';
+import { lienDivision } from './divisions';
+import { derniereDivision } from '../engine/divisions';
 
 // ---------- Tournois ----------
 
@@ -72,13 +74,7 @@ export function pageJoueurs(): Child {
   );
 }
 
-/** Résultat dans un tableau (indice dans NIVEAUX_SERIES) */
-const resultatTableau = (niveau: number | undefined, type: 'séries' | 'consolation', joue = true): Child => {
-  if (niveau === undefined) return joue ? h('span', { class: 'discret', title: 'Résultat inconnu (résultats incomplets ou pas encore joués)' }, '?') : '';
-  if (niveau === HORS_SERIES) return '';
-  if (niveau === 0) return type === 'séries' ? '🏆 Champion' : [iconeConsolation(), ' Champion'];
-  return NIVEAUX_SERIES[niveau];
-};
+
 
 export function pageJoueur(id: number): Child {
   const j = joueur(id);
@@ -93,10 +89,21 @@ export function pageJoueur(id: number): Child {
     ['Total', tout?.fiche],
   ];
   const parts = new Map(store.data.participations.filter((p) => p.joueur === id).map((p) => [p.tournoi, p.remarque]));
+  const avecDivisions = divisions().length > 0;
+  const derniere = derniereDivision(store.data, id);
   return h(
     'div',
     null,
-    titre(h('span', null, h('span', { class: 'chandail', title: `Numéro de chandail (identifiant ${j.id})` }, j.id), j.nomCourt, ' ', h('small', null, j.nom)), store.saisie ? h('button', { type: 'button', onclick: () => editerJoueur(j) }, 'Modifier') : null, h('a', { href: `#/face/${id}`, class: 'bouton' }, 'Face-à-face')),
+    titre(
+      h(
+        'span',
+        null,
+        h('span', { class: 'chandail', title: `Numéro de chandail (identifiant ${j.id})` }, j.id),
+        j.nomCourt,
+        ' ',
+        h('small', null, j.nom),
+        avecDivisions && derniere !== null ? h('small', null, ' · ', lienDivision(derniere)) : null,
+      ), store.saisie ? h('button', { type: 'button', onclick: () => editerJoueur(j) }, 'Modifier') : null, h('a', { href: `#/face/${id}`, class: 'bouton' }, 'Face-à-face')),
     j.remarque ? h('p', { class: 'pre' }, j.remarque) : null,
     tout
       ? h(
@@ -121,7 +128,7 @@ export function pageJoueur(id: number): Child {
       h(
         'table',
         { class: 'donnees' },
-        h('thead', null, h('tr', null, h('th', null, 'Tournoi'), h('th', { class: 'num', title: 'Rang de la saison / participants' }, 'Rang'), thFiche(), h('th', null, 'Séries'), h('th', null, 'Consolation'), h('th', null, 'Remarque'))),
+        h('thead', null, h('tr', null, h('th', null, 'Tournoi'), avecDivisions ? h('th', null, 'Division') : null, h('th', { class: 'num', title: 'Rang de la saison / participants' }, 'Rang'), thFiche(), h('th', null, 'Séries'), h('th', null, 'Consolation'), h('th', null, 'Remarque'))),
         h(
           'tbody',
           null,
@@ -132,6 +139,7 @@ export function pageJoueur(id: number): Child {
               'tr',
               null,
               h('td', null, lienTournoi(t.id, `${annee(t.date)} ${t.lieu}`)),
+              avecDivisions ? h('td', null, divisionParticipation(t.id, id) === null ? '' : lienDivision(divisionParticipation(t.id, id))) : null,
               h('td', { class: 'num' }, h('b', null, l.rang), l.champSaison ? ' ★' : null, h('span', { class: 'discret' }, `/${l.nbParticipants}`)),
               tdFiche(f),
               h('td', null, resultatTableau(l.niveauSeries, 'séries')),
@@ -147,12 +155,7 @@ export function pageJoueur(id: number): Child {
 
 // ---------- Classement à vie ----------
 
-const FILTRES_TYPES: [string, TypeMatch[]][] = [
-  ['Tous les matchs', ['Saison', 'Séries', 'Finale', 'Consolation']],
-  ['Saison', ['Saison']],
-  ['Séries (et finales)', ['Séries', 'Finale']],
-  ['Consolation', ['Consolation']],
-];
+
 const etatVie = { type: 0, de: 0, a: 0, minPart: 1 };
 
 export function pageVie(): Child {

@@ -1,6 +1,16 @@
 // Calculs mémorisés pour l'interface + statistiques à vie
 import type { Tournoi, TypeMatch } from './model';
 import type { Tableau } from './engine/bracket';
+import {
+  type CleDivision,
+  type EtapeDivision,
+  type FiltreDivisions,
+  type MembreDivision,
+  membresDivision,
+  parcoursDivision,
+  type StatsDivision,
+  statsDivisions,
+} from './engine/divisions';
 import type { LigneClassement } from './engine/classement';
 import { type Fiche, ficheVide, inscrireResultat } from './engine/fiche';
 import {
@@ -159,3 +169,21 @@ export function parcoursJoueur(j: number): EtapeParcours[] {
       }),
   );
 }
+
+// ---------- Divisions ----------
+
+export const divisions = () => [...(store.data.divisions ?? [])].sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+
+export const nomDivision = (d: CleDivision | undefined): string =>
+  d == null ? 'Sans division' : store.data.divisions?.find((x) => x.id === d)?.nom ?? `#${d}`;
+
+export const statsDivisionsVie = (f: FiltreDivisions): StatsDivision[] =>
+  memo(`div-${f.types.join()}-${f.tournois?.join() ?? '*'}`, () => statsDivisions(store.data, contexte, f));
+
+export const parcoursDiv = (d: CleDivision): EtapeDivision[] => memo(`pdiv-${d}`, () => parcoursDivision(store.data, d, contexte));
+
+export const membresDiv = (d: CleDivision): MembreDivision[] => memo(`mdiv-${d}`, () => membresDivision(store.data, d));
+
+/** Division d'un joueur à un tournoi */
+export const divisionParticipation = (tournoi: number, joueur: number): CleDivision =>
+  store.data.participations.find((p) => p.tournoi === tournoi && p.joueur === joueur)?.division ?? null;
