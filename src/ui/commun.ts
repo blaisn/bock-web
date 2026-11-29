@@ -44,9 +44,20 @@ export const thFiche = () => COLONNES_FICHE.map((c) => h('th', { class: 'num', t
 
 export const tdFiche = (f: Fiche) => COLONNES_FICHE.map((c) => h('td', { class: `num ${c.classe ?? ''}` }, c.rendu(f)));
 
-/** Colonnes de fiche pour tableTriable */
-export const colonnesFiche = <T>(fiche: (x: T) => Fiche): Colonne<T>[] =>
-  COLONNES_FICHE.map((c) => ({ titre: c.titre, aide: c.aide, num: true, classe: c.classe, cle: (x: T) => c.valeur(fiche(x)), rendu: (x: T) => c.rendu(fiche(x)) }));
+/**
+ * Colonnes de fiche pour tableTriable.
+ * @param totaux titres des colonnes qui reçoivent un total en pied de tableau (ex. ['MG', 'PP'])
+ */
+export const colonnesFiche = <T>(fiche: (x: T) => Fiche, totaux: string[] = []): Colonne<T>[] =>
+  COLONNES_FICHE.map((c) => ({
+    titre: c.titre,
+    aide: c.aide,
+    num: true,
+    classe: c.classe,
+    cle: (x: T) => c.valeur(fiche(x)),
+    rendu: (x: T) => c.rendu(fiche(x)),
+    total: totaux.includes(c.titre) ? (lignes: T[]) => lignes.reduce((s, x) => s + c.valeur(fiche(x)), 0).toLocaleString('fr-CA') : undefined,
+  }));
 
 /** Titres dans l'ordre du déroulement du tournoi : saison, séries, consolation */
 export interface Titres {
@@ -74,6 +85,8 @@ export interface Colonne<T> {
   cle?: (x: T) => number | string;
   rendu: (x: T, i: number) => Child;
   classe?: string;
+  /** Total en pied de tableau, calculé sur les lignes affichées */
+  total?: (lignes: T[]) => Child;
 }
 
 export function tableTriable<T>(
@@ -113,5 +126,17 @@ export function tableTriable<T>(
     tbody.replaceChildren(...l.map((x, i) => h('tr', null, colonnes.map((c) => h('td', { class: [c.num ? 'num' : '', c.classe ?? ''].join(' ') }, c.rendu(x, i)))))) ;
   };
   rendre();
-  return h('div', { class: 'defile' }, h('table', { class: 'donnees' }, h('thead', null, h('tr', null, ths)), tbody));
+  const avecTotaux = colonnes.some((c) => c.total);
+  const pied = avecTotaux
+    ? h(
+        'tfoot',
+        null,
+        h(
+          'tr',
+          { class: 'total' },
+          colonnes.map((c, i) => h('td', { class: c.num ? 'num' : '' }, c.total ? c.total(lignes) : i === (colonnes[0].num ? 1 : 0) ? 'Total' : '')),
+        ),
+      )
+    : null;
+  return h('div', { class: 'defile' }, h('table', { class: 'donnees' }, h('thead', null, h('tr', null, ths)), tbody, pied));
 }

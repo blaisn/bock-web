@@ -179,7 +179,7 @@ export function pageVie(): Child {
           { titre: 'Joueur', cle: (x) => nomCourt(x.joueur), rendu: (x) => lienJoueur(x.joueur) },
           { titre: 'Tourn.', aide: 'Participations', num: true, cle: (x) => x.participations, rendu: (x) => x.participations },
           { titre: 'Rang moy.', aide: 'Rang de saison moyen ramené sur 10 (rang ÷ participants × 10)', num: true, cle: (x) => -x.rangMoyen, rendu: (x) => x.rangMoyen.toFixed(1) },
-          ...colonnesFiche<StatsVie>((x) => x.fiche),
+          ...colonnesFiche<StatsVie>((x) => x.fiche, ['MG', 'PP', 'G0', 'GS']),
           ...colonnesTitres<StatsVie>((x) => x),
         ],
         lignes,

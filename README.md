@@ -121,7 +121,11 @@ Le calcul du CAS et les données qui le servaient (poids, volume, alcool) n'ont 
 
 ## Mise en ligne sur S3
 
-1. **Créer le bucket**, par exemple dans `ca-central-1`. Désactiver « Bloquer l'accès public », puis appliquer `aws/politique-bucket.json` (lecture publique) après avoir remplacé `NOM-DU-BUCKET`.
+1. **Créer le bucket**, par exemple dans `ca-central-1`, puis le configurer pour une lecture publique **par politique** :
+   ```bash
+   scripts/configurer-bucket.sh NOM-DU-BUCKET
+   ```
+   Le script garde les ACL publiques bloquées, désactive les ACL (« propriétaire du bucket appliqué ») et applique `aws/politique-bucket.json`. N'utilisez pas les ACL (« Rendre public ») : une ACL est attachée à un objet, et chaque publication ou déploiement remplace l'objet par un nouveau, privé. La politique, elle, couvre tous les objets, présents et futurs.
 2. **Ajouter le CORS** (`aws/cors.json`). Il n'est requis que si le site est servi depuis une autre adresse que `https://NOM-DU-BUCKET.s3.REGION.amazonaws.com`, par exemple le point de terminaison « website » ou CloudFront.
 3. **Premier déploiement**, qui envoie aussi les données historiques :
    ```bash
