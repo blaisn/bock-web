@@ -154,8 +154,10 @@ export interface ResultatJoueur {
   ligneSaison: LigneClassement;
   /** Indice dans NIVEAUX_SERIES ; undefined = inconnu (résultats incomplets ou pas encore joués) */
   niveauSeries?: number;
-  /** Idem pour la consolation ; undefined si le joueur n'y a pas joué ou résultat inconnu */
+  /** Idem pour la consolation ; undefined si le joueur n'y a pas joué ou si son élimination n'est pas située */
   niveauConsolation?: number;
+  /** Éliminé de la consolation à une ronde inconnue (matchs non joués : hors de combat = défaite) */
+  elimineConsolation: boolean;
   champSaison: boolean;
   champSeries: boolean;
   champConsolation: boolean;
@@ -178,6 +180,7 @@ export function resultatJoueur(j: number, ctx: ContexteTournoi): ResultatJoueur 
     champSaison: c.saison === j,
     champSeries: c.series === j,
     champConsolation: c.consolation === j,
+    elimineConsolation: false,
   };
   const qualifie = l.rang <= t.nbJoueursSeries;
 
@@ -192,11 +195,14 @@ export function resultatJoueur(j: number, ctx: ContexteTournoi): ResultatJoueur 
     if (rangCalcule !== undefined && !(rangCalcule === 1 && c.series !== undefined)) r.niveauSeries = niveauDepuisRang(rangCalcule);
   }
 
-  // Consolation
+  // Consolation. Règles : sans champion inscrit, la consolation n'a pas été jouée (aucun résultat) ;
+  // avec un champion, les autres joueurs de la consolation ont perdu (un match non joué,
+  // hors de combat, compte comme une défaite) : ronde de l'élimination si elle est connue.
   if (r.champConsolation) r.niveauConsolation = 0;
-  else if (!qualifie && ctx.tableauConsolation) {
+  else if (!qualifie && ctx.tableauConsolation && c.consolation !== undefined) {
     const rangCalcule = rangsTableau(ctx.tableauConsolation).get(j);
     if (rangCalcule !== undefined && rangCalcule !== 1) r.niveauConsolation = niveauDepuisRang(rangCalcule);
+    else r.elimineConsolation = true;
   }
   return r;
 }

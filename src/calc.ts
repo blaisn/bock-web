@@ -153,7 +153,9 @@ export function parcoursJoueur(j: number): EtapeParcours[] {
       .sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
       .map((t) => {
         const r = resultatJoueur(j, contexte(t.id));
-        return r ? { tournoi: t, present: true, ...r } : { tournoi: t, present: false, champSaison: false, champSeries: false, champConsolation: false };
+        return r
+          ? { tournoi: t, present: true, ...r }
+          : { tournoi: t, present: false, champSaison: false, champSeries: false, champConsolation: false, elimineConsolation: false };
       }),
   );
 }

@@ -22,6 +22,26 @@ describe('Résultats par tournoi', () => {
     expect(ecarts).toEqual([]);
   });
 
+  it('consolation : pas de « ? » ; sans champion inscrit, pas jouée ; avec champion, les autres ont perdu', () => {
+    const ecarts: string[] = [];
+    for (const ctx of contextes) {
+      const t = ctx.tournoi;
+      const c = ctx.champions.consolation;
+      for (const j of participantsTournoi(data, t.id)) {
+        const r = resultatJoueur(j, ctx)!;
+        if (r.rang <= t.nbJoueursSeries || !ctx.tableauConsolation) continue;
+        const aResultat = r.niveauConsolation !== undefined || r.elimineConsolation;
+        if (c === undefined && aResultat) ecarts.push(`T${t.id} J${j} : résultat sans consolation jouée`);
+        if (c !== undefined && !aResultat) ecarts.push(`T${t.id} J${j} : résultat inconnu malgré un champion`);
+      }
+    }
+    expect(ecarts).toEqual([]);
+    // Norm (5) en 1994 (tournoi 7) : pas de consolation inscrite → aucun résultat
+    const norm1994 = resultatJoueur(5, contextes.find((x) => x.tournoi.id === 7)!)!;
+    expect(norm1994.niveauConsolation).toBeUndefined();
+    expect(norm1994.elimineConsolation).toBe(false);
+  });
+
   it('cas signalé : D a 3 titres des séries et 3 de consolation', () => {
     const titres = (j: number, k: 'champSeries' | 'champConsolation') =>
       contextes.filter((ctx) => resultatJoueur(j, ctx)?.[k]).map((ctx) => ctx.tournoi.id);

@@ -1,5 +1,5 @@
 // Pages : tournois, joueurs, fiche d'un joueur, classement à vie, face-à-face, matchs
-import { champions, classement, faceAFace, type FaceAFace, contexte, HORS_SERIES, historiqueJoueur, joueur, NIVEAUX_SERIES, parcoursJoueur, nom, nomCourt, statsVie, type StatsVie, tournoisRecentsDabord } from '../calc';
+import { champions, classement, faceAFace, type FaceAFace, HORS_SERIES, historiqueJoueur, joueur, NIVEAUX_SERIES, parcoursJoueur, nom, nomCourt, statsVie, type StatsVie, tournoisRecentsDabord } from '../calc';
 import { avis, h, modale, type Child } from '../dom';
 import { blocageMatch } from '../engine/integrite';
 import { cote, type Fiche, ficheVide, pourcentPoints } from '../engine/fiche';
@@ -128,7 +128,6 @@ export function pageJoueur(id: number): Child {
           hist.map((l) => {
             const t = store.data.tournois.find((x) => x.id === l.tournoi)!;
             const f = l.ligneSaison.FC;
-            const qualifie = l.rang <= t.nbJoueursSeries;
             return h(
               'tr',
               null,
@@ -136,7 +135,7 @@ export function pageJoueur(id: number): Child {
               h('td', { class: 'num' }, h('b', null, l.rang), l.champSaison ? ' ★' : null, h('span', { class: 'discret' }, `/${l.nbParticipants}`)),
               tdFiche(f),
               h('td', null, resultatTableau(l.niveauSeries, 'séries')),
-              h('td', null, resultatTableau(l.niveauConsolation, 'consolation', !qualifie && Boolean(contexte(t.id).tableauConsolation))),
+              h('td', null, l.elimineConsolation ? h('span', { title: 'Éliminé (match non joué : hors de combat)' }, 'Éliminé') : resultatTableau(l.niveauConsolation, 'consolation', false)),
               h('td', { class: 'remarque' }, parts.get(t.id) ?? ''),
             );
           }),
