@@ -3,6 +3,7 @@ import { h, vider, type Child } from './dom';
 import { ilYa } from './format';
 import { store, urlDonnees } from './store';
 import { pageFace, pageJoueur, pageJoueurs, pageMatchs, pageTournois, pageVie } from './ui/pages';
+import { pageDivision, pageDivisions } from './ui/divisions';
 import { pageHistorique } from './ui/historique';
 import { pageReglages } from './ui/reglages';
 import { pageTournoi } from './ui/tournoi';
@@ -14,6 +15,7 @@ const etat = h('div', { class: 'etat' });
 const NAV: [string, string][] = [
   ['#/', 'Tournois'],
   ['#/joueurs', 'Joueurs'],
+  ['#/divisions', 'Divisions'],
   ['#/vie', 'À vie'],
   ['#/historique', 'Historique'],
   ['#/face', 'Face-à-face'],
@@ -35,6 +37,10 @@ function route(): Child {
       return pageJoueurs();
     case 'j':
       return pageJoueur(Number(a));
+    case 'divisions':
+      return pageDivisions();
+    case 'd':
+      return pageDivision(Number(a));
     case 'vie':
       return pageVie();
     case 'historique':
@@ -56,7 +62,7 @@ function majNav() {
     nav,
     NAV.map(([href, l]) => {
       const p = href.split('/')[1];
-      const actif = p === courant || (p === '' && courant === 't') || (p === 'joueurs' && courant === 'j');
+      const actif = p === courant || (p === '' && courant === 't') || (p === 'joueurs' && courant === 'j') || (p === 'divisions' && courant === 'd');
       return h('a', { href, class: actif ? 'actif' : '', title: l === '⚙' ? 'Réglages' : undefined }, l);
     }),
   );

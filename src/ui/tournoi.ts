@@ -55,6 +55,7 @@ export function pageTournoi(id: number, onglet?: string): Child {
     null,
     titre(
       h('span', null, `${t.lieu} `, h('small', null, `· ${dateCourte(t.date)} · tournoi no ${t.id}`)),
+      navigationTournois(id, onglet),
     ),
     h(
       'div',
@@ -67,6 +68,52 @@ export function pageTournoi(id: number, onglet?: string): Child {
     h('section', { class: 'onglet' }, contenu),
   );
 }
+
+// ---------- Navigation entre tournois (ordre chronologique) ----------
+
+const tournoisChronologiques = () => [...store.data.tournois].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
+
+/** Voisins d'un tournoi : premier, précédent, suivant, dernier (undefined s'il n'y en a pas) */
+function voisins(id: number) {
+  const ts = tournoisChronologiques();
+  const i = ts.findIndex((x) => x.id === id);
+  const a = (k: number) => (k >= 0 && k < ts.length && k !== i ? ts[k] : undefined);
+  return { premier: a(0), precedent: a(i - 1), suivant: a(i + 1), dernier: a(ts.length - 1), position: i + 1, total: ts.length };
+}
+
+/** On garde l'onglet choisi (s'il a été choisi) en passant d'un tournoi à l'autre */
+const lienTournoiOnglet = (id: number, onglet?: string) => `#/t/${id}${onglet ? `/${onglet}` : ''}`;
+
+function navigationTournois(id: number, onglet?: string): Child {
+  const v = voisins(id);
+  const bouton = (cible: Tournoi | undefined, symbole: string, libelle: string) =>
+    cible
+      ? h('a', { href: lienTournoiOnglet(cible.id, onglet), class: 'bouton nav-tournoi', title: `${libelle} : ${cible.date.slice(0, 4)} ${cible.lieu}` }, symbole)
+      : h('span', { class: 'bouton nav-tournoi inactif', 'aria-disabled': 'true', title: libelle }, symbole);
+  return h(
+    'nav',
+    { class: 'nav-tournois', 'aria-label': 'Navigation entre les tournois' },
+    bouton(v.premier, '⏮', 'Premier tournoi'),
+    bouton(v.precedent, '◀', 'Tournoi précédent'),
+    h('span', { class: 'nav-position', title: 'Les flèches ← et → du clavier changent aussi de tournoi' }, `${v.position} / ${v.total}`),
+    bouton(v.suivant, '▶', 'Tournoi suivant'),
+    bouton(v.dernier, '⏭', 'Dernier tournoi'),
+  );
+}
+
+// Flèches du clavier : tournoi précédent / suivant (sauf pendant une saisie)
+document.addEventListener('keydown', (e) => {
+  const m = /^#\/t\/(\d+)(?:\/([a-z]+))?/.exec(location.hash);
+  if (!m || e.altKey || e.ctrlKey || e.metaKey || document.querySelector('dialog[open]')) return;
+  const cible = e.target as HTMLElement;
+  if (cible.closest('input, textarea, select, [contenteditable]')) return;
+  const v = voisins(Number(m[1]));
+  const t = e.key === 'ArrowLeft' ? v.precedent : e.key === 'ArrowRight' ? v.suivant : undefined;
+  if (t) {
+    e.preventDefault();
+    location.hash = lienTournoiOnglet(t.id, m[2]);
+  }
+});
 
 function palme(libelle: string, j: number | undefined, icone: Child, vedette = false) {
   return h('div', { class: `palme ${j ? '' : 'vide'} ${vedette ? 'vedette' : ''}` }, h('span', { class: 'palme-titre' }, icone, ` Champion ${libelle.toLowerCase()}`), j ? lienJoueur(j) : h('span', null, '—'));

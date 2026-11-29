@@ -1,8 +1,9 @@
 // Formulaires d'édition (mode saisie) : tournoi, participants, joueurs
-import { nom, nomCourt } from '../calc';
+import { divisions, nom, nomCourt } from '../calc';
 import { avis, h, modale } from '../dom';
 import { aujourdhui } from '../format';
 import { TYPES_MATCH, type Joueur, type Tournoi, type TypeMatch } from '../model';
+import { derniereDivision } from '../engine/divisions';
 import { matchsDuJoueur, matchsDuTournoi } from '../engine/integrite';
 import { store } from '../store';
 import { champ } from './commun';
@@ -11,6 +12,16 @@ const erreur = (msg: string): false => {
   avis(msg, 'erreur');
   return false;
 };
+
+/** Liste déroulante des divisions (valeur vide = sans division) */
+export function selectDivision(valeur: number | null, libelleVide = '—'): HTMLSelectElement {
+  return h(
+    'select',
+    { class: 'division' },
+    h('option', { value: '' }, libelleVide),
+    divisions().map((d) => h('option', { value: d.id, selected: d.id === valeur }, d.nom)),
+  );
+}
 
 const nombre = (v: number, min = 0, max = 99) => h('input', { type: 'number', min, max, value: v, class: 'court' }) as HTMLInputElement;
 
@@ -88,7 +99,7 @@ export function nouveauTournoi() {
         const id = Math.max(0, ...store.data.tournois.map((x) => x.id)) + 1;
         const ok = store.modifier((d) => {
           d.tournois.push({ id, ...v });
-          for (const j of joueurs) d.participations.push({ tournoi: id, joueur: j });
+          for (const j of joueurs) d.participations.push({ tournoi: id, joueur: j, division: derniereDivision(d, j) });
         });
         if (!ok) return false;
         location.hash = `#/t/${id}/saison`;
@@ -125,10 +136,11 @@ export function editerParticipants(t: Tournoi) {
   const avecMatchs = new Map<number, number>();
   for (const m of matchsDuTournoi(store.data, t.id)) for (const j of [m.gagnant, m.perdant]) avecMatchs.set(j, (avecMatchs.get(j) ?? 0) + 1);
   const choix = listeJoueurs(new Set(parts.map((p) => p.joueur)), avecMatchs);
+  const avecDivisions = Boolean(store.data.divisions?.length);
   const details = h(
     'table',
     { class: 'donnees compact' },
-    h('thead', null, h('tr', null, h('th', null, 'Joueur'), h('th', null, 'Remarque'), h('th', { title: 'Rang imposé au classement de saison (0 = calculé)' }, 'Rang forcé saison'))),
+    h('thead', null, h('tr', null, h('th', null, 'Joueur'), avecDivisions ? h('th', null, 'Division') : null, h('th', null, 'Remarque'), h('th', { title: 'Rang imposé au classement de saison (0 = calculé)' }, 'Rang forcé saison'))),
     h(
       'tbody',
       null,
@@ -139,13 +151,14 @@ export function editerParticipants(t: Tournoi) {
             'tr',
             { 'data-joueur': p.joueur },
             h('td', { title: nom(p.joueur) }, nomCourt(p.joueur)),
+            avecDivisions ? h('td', null, selectDivision(p.division ?? null)) : null,
             h('td', null, h('input', { type: 'text', class: 'rem', value: p.remarque ?? '' })),
             h('td', null, h('input', { type: 'number', min: 0, max: 30, class: 'court rf', value: p.rangForce?.Saison ?? 0 })),
           ),
         ),
     ),
   );
-  modale(`Participants — ${t.lieu}`, h('div', null, h('p', { class: 'discret' }, '🔒 Un joueur qui a déjà au moins un match dans ce tournoi ne peut pas être retiré (supprimez d’abord ses matchs).'), choix.el, h('h3', null, 'Remarques et rangs forcés'), h('div', { class: 'defile' }, details)), [
+  modale(`Participants — ${t.lieu}`, h('div', null, h('p', { class: 'discret' }, '🔒 Un joueur qui a déjà au moins un match dans ce tournoi ne peut pas être retiré (supprimez d’abord ses matchs).'), choix.el, h('h3', null, avecDivisions ? 'Divisions, remarques et rangs forcés' : 'Remarques et rangs forcés'), h('div', { class: 'defile' }, details)), [
     { texte: 'Annuler', action: () => {} },
     {
       texte: 'Enregistrer',
@@ -153,20 +166,27 @@ export function editerParticipants(t: Tournoi) {
       action: () => {
         const joueurs = new Set(choix.lire());
         if (joueurs.size < 2) return erreur('Il faut au moins deux participants.');
-        const saisies = new Map<number, { rem: string; rf: number }>();
+        const saisies = new Map<number, { rem: string; rf: number; div?: number | null }>();
         details.querySelectorAll<HTMLTableRowElement>('tbody tr').forEach((tr) => {
-          saisies.set(Number(tr.dataset.joueur), { rem: tr.querySelector<HTMLInputElement>('.rem')!.value.trim(), rf: Number(tr.querySelector<HTMLInputElement>('.rf')!.value) || 0 });
+          const sel = tr.querySelector<HTMLSelectElement>('select.division');
+          saisies.set(Number(tr.dataset.joueur), {
+            rem: tr.querySelector<HTMLInputElement>('.rem')!.value.trim(),
+            rf: Number(tr.querySelector<HTMLInputElement>('.rf')!.value) || 0,
+            div: sel ? Number(sel.value) || null : undefined,
+          });
         });
         return store.modifier((d) => {
           // Contrainte : on ne retire pas un participant qui a joué
           for (const j of new Set(matchsDuTournoi(d, t.id).flatMap((m) => [m.gagnant, m.perdant])))
             if (!joueurs.has(j)) throw new Error(`${nomCourt(j)} a déjà joué dans ce tournoi : on ne peut pas le retirer.`);
           d.participations = d.participations.filter((p) => p.tournoi !== t.id || joueurs.has(p.joueur));
-          for (const j of joueurs) if (!d.participations.some((p) => p.tournoi === t.id && p.joueur === j)) d.participations.push({ tournoi: t.id, joueur: j });
+          for (const j of joueurs)
+            if (!d.participations.some((p) => p.tournoi === t.id && p.joueur === j)) d.participations.push({ tournoi: t.id, joueur: j, division: derniereDivision(d, j) });
           for (const p of d.participations) {
             const s = p.tournoi === t.id ? saisies.get(p.joueur) : undefined;
             if (!s) continue;
             p.remarque = s.rem || null;
+            if (s.div !== undefined) p.division = s.div;
             const rf = { ...(p.rangForce ?? {}) };
             if (s.rf) rf.Saison = s.rf;
             else delete rf.Saison;

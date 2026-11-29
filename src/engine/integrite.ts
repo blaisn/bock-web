@@ -49,6 +49,20 @@ export function verifierIntegrite(data: BockData): string[] {
   }
   const nomJ = (id: number) => joueurs.get(id) ?? `#${id}`;
 
+  // --- Divisions
+  if (data.divisions !== undefined && !Array.isArray(data.divisions)) e.push('Format invalide : divisions doit être une liste.');
+  const divisions = new Set<number>();
+  const nomsDivisions = new Set<string>();
+  for (const d of data.divisions ?? []) {
+    if (!entierPositif(d.id)) e.push(`Division « ${d.nom} » : identifiant invalide (${d.id}).`);
+    else if (divisions.has(d.id)) e.push(`Division no ${d.id} en double.`);
+    divisions.add(d.id);
+    const nom = d.nom?.trim().toLocaleLowerCase('fr');
+    if (!nom) e.push(`Division no ${d.id} : nom manquant.`);
+    else if (nomsDivisions.has(nom)) e.push(`Division « ${d.nom} » en double.`);
+    nomsDivisions.add(nom);
+  }
+
   // --- Tournois
   const tournois = new Map<number, (typeof data.tournois)[number]>();
   for (const t of data.tournois) {
@@ -75,6 +89,7 @@ export function verifierIntegrite(data: BockData): string[] {
     inscrits.add(cle);
     nbParTournoi.set(p.tournoi, (nbParTournoi.get(p.tournoi) ?? 0) + 1);
     for (const [k, v] of Object.entries(p.rangForce ?? {})) if (v != null && !entierPositif(v)) e.push(`Rang forcé ${k} invalide pour ${nomJ(p.joueur)} (tournoi no ${p.tournoi}).`);
+    if (p.division != null && !divisions.has(p.division)) e.push(`${nomJ(p.joueur)} (tournoi no ${p.tournoi}) : division inexistante (no ${p.division}).`);
   }
   for (const t of data.tournois) {
     const n = nbParTournoi.get(t.id) ?? 0;

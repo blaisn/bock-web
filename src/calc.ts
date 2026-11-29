@@ -1,9 +1,29 @@
 // Calculs mémorisés pour l'interface + statistiques à vie
 import type { Tournoi, TypeMatch } from './model';
-import { rangsTableau, type Tableau } from './engine/bracket';
+import type { Tableau } from './engine/bracket';
+import {
+  type CleDivision,
+  type EtapeDivision,
+  type FiltreDivisions,
+  type MembreDivision,
+  membresDivision,
+  parcoursDivision,
+  type StatsDivision,
+  statsDivisions,
+} from './engine/divisions';
 import type { LigneClassement } from './engine/classement';
 import { type Fiche, ficheVide, inscrireResultat } from './engine/fiche';
-import { type Champions, championsTournoi, classementRonde, tableauTournoi } from './engine/tournoi';
+import {
+  type Champions,
+  championsTournoi,
+  classementRonde,
+  type ContexteTournoi,
+  HORS_SERIES,
+  NIVEAUX_SERIES,
+  type ResultatJoueur,
+  resultatJoueur,
+  tableauTournoi,
+} from './engine/tournoi';
 import { memo, store } from './store';
 
 export const classement = (id: number, type: 'Saison' | 'Séries' = 'Saison'): LigneClassement[] =>
@@ -99,64 +119,41 @@ export function faceAFace(j: number, types: TypeMatch[]): FaceAFace[] {
   });
 }
 
-export interface LigneHistorique {
+/** Contexte de calcul d'un tournoi (classements, tableaux, champions), mémorisé */
+export const contexte = (id: number): ContexteTournoi =>
+  memo(`ctx-${id}`, () => ({
+    tournoi: store.data.tournois.find((t) => t.id === id)!,
+    saison: classement(id),
+    seriesRonde: store.data.tournois.find((t) => t.id === id)?.typeSeries === 'ronde' ? classement(id, 'Séries') : undefined,
+    tableauSeries: tableau(id, 'Séries'),
+    tableauConsolation: tableau(id, 'Consolation'),
+    champions: champions(id),
+  }));
+
+export interface LigneHistorique extends ResultatJoueur {
   tournoi: number;
-  rangSaison: number;
-  nbParticipants: number;
-  saison: LigneClassement;
-  /** Rang atteint en séries / consolation (1 = champion, 2 = finaliste, 3 = demi...) */
-  rangSeries?: number;
-  rangConsolation?: number;
 }
 
+/** Tournois joués par un joueur, du plus récent au plus ancien */
 export function historiqueJoueur(j: number): LigneHistorique[] {
-  return memo(`hist-${j}`, () => {
-    const lignes: LigneHistorique[] = [];
-    for (const t of tournoisRecentsDabord()) {
-      const cl = classement(t.id);
-      const l = cl.find((x) => x.joueur === j);
-      if (!l) continue;
-      const ts = tableau(t.id, 'Séries');
-      const tc = tableau(t.id, 'Consolation');
-      lignes.push({
-        tournoi: t.id,
-        rangSaison: l.rang,
-        nbParticipants: cl.length,
-        saison: l,
-        rangSeries: ts ? rangsTableau(ts).get(j) : undefined,
-        rangConsolation: tc ? rangsTableau(tc).get(j) : undefined,
-      });
-    }
-    return lignes;
-  });
+  return memo(`hist-${j}`, () =>
+    tournoisRecentsDabord().flatMap((t) => {
+      const r = resultatJoueur(j, contexte(t.id));
+      return r ? [{ tournoi: t.id, ...r }] : [];
+    }),
+  );
 }
 
 // ---------- Parcours d'un joueur (évolution, carte de chaleur) ----------
 
-/** Niveaux atteints en séries, du meilleur au moins bon */
-export const NIVEAUX_SERIES = ['Champion', 'Finaliste', 'Demi-finale', 'Quart de finale', 'Huitième de finale', 'Hors séries'] as const;
-export const HORS_SERIES = NIVEAUX_SERIES.length - 1;
+export { HORS_SERIES, NIVEAUX_SERIES };
 
-export interface EtapeParcours {
+export interface EtapeParcours extends Partial<ResultatJoueur> {
   tournoi: Tournoi;
   present: boolean;
-  rang?: number;
-  nbParticipants?: number;
-  /** Rang de saison normalisé : 100 = premier, 0 = dernier */
-  norm?: number;
-  /** Indice dans NIVEAUX_SERIES (undefined = résultat inconnu, ex. séries pas encore jouées) */
-  niveauSeries?: number;
   champSaison: boolean;
   champSeries: boolean;
   champConsolation: boolean;
-}
-
-function niveauDepuisRang(r: number): number {
-  if (r <= 1) return 0;
-  if (r === 2) return 1;
-  if (r <= 4) return 2;
-  if (r <= 8) return 3;
-  return 4;
 }
 
 /** Une étape par tournoi, en ordre chronologique (présent ou non). */
@@ -165,26 +162,28 @@ export function parcoursJoueur(j: number): EtapeParcours[] {
     [...store.data.tournois]
       .sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
       .map((t) => {
-        const cl = classement(t.id);
-        const l = cl.find((x) => x.joueur === j);
-        const c = champions(t.id);
-        const e: EtapeParcours = { tournoi: t, present: Boolean(l), champSaison: c.saison === j, champSeries: c.series === j, champConsolation: c.consolation === j };
-        if (!l) return e;
-        e.rang = l.rang;
-        e.nbParticipants = cl.length;
-        e.norm = cl.length > 1 ? Math.round((1 - (l.rang - 1) / (cl.length - 1)) * 100) : 100;
-        const qualifie = l.rang <= t.nbJoueursSeries;
-        if (e.champSeries) e.niveauSeries = 0;
-        else if (!qualifie) e.niveauSeries = HORS_SERIES;
-        else if (t.typeSeries === 'ronde') {
-          const rs = classement(t.id, 'Séries').find((x) => x.joueur === j);
-          if (rs) e.niveauSeries = niveauDepuisRang(rs.rang);
-        } else {
-          const ts = tableau(t.id, 'Séries');
-          const r = ts ? rangsTableau(ts).get(j) : undefined;
-          if (r !== undefined) e.niveauSeries = niveauDepuisRang(r);
-        }
-        return e;
+        const r = resultatJoueur(j, contexte(t.id));
+        return r
+          ? { tournoi: t, present: true, ...r }
+          : { tournoi: t, present: false, champSaison: false, champSeries: false, champConsolation: false, elimineConsolation: false };
       }),
   );
 }
+
+// ---------- Divisions ----------
+
+export const divisions = () => [...(store.data.divisions ?? [])].sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+
+export const nomDivision = (d: CleDivision | undefined): string =>
+  d == null ? 'Sans division' : store.data.divisions?.find((x) => x.id === d)?.nom ?? `#${d}`;
+
+export const statsDivisionsVie = (f: FiltreDivisions): StatsDivision[] =>
+  memo(`div-${f.types.join()}-${f.tournois?.join() ?? '*'}`, () => statsDivisions(store.data, contexte, f));
+
+export const parcoursDiv = (d: CleDivision): EtapeDivision[] => memo(`pdiv-${d}`, () => parcoursDivision(store.data, d, contexte));
+
+export const membresDiv = (d: CleDivision): MembreDivision[] => memo(`mdiv-${d}`, () => membresDivision(store.data, d));
+
+/** Division d'un joueur à un tournoi */
+export const divisionParticipation = (tournoi: number, joueur: number): CleDivision =>
+  store.data.participations.find((p) => p.tournoi === tournoi && p.joueur === joueur)?.division ?? null;

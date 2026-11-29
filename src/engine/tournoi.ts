@@ -1,7 +1,7 @@
 // Calculs au niveau d'un tournoi : classement de saison, tableaux, champions
 
 import type { BockData, Match, Tournoi, TypeMatch } from '../model';
-import { construireTableau, type Tableau } from './bracket';
+import { construireTableau, rangsTableau, type Tableau } from './bracket';
 import { calculerClassement, type LigneClassement } from './classement';
 import { type Fiche, ficheVide, inscrireResultat } from './fiche';
 
@@ -107,4 +107,102 @@ export function championsTournoi(data: BockData, id: number): Champions {
     if (ins.consolation !== undefined) c.consolation = ins.consolation ?? undefined;
   }
   return c;
+}
+
+// ---------- Résultat d'un joueur dans un tournoi ----------
+
+/** Niveaux atteints dans un tableau (séries ou consolation), du meilleur au moins bon */
+export const NIVEAUX_SERIES = ['Champion', 'Finaliste', 'Demi-finale', 'Quart de finale', 'Huitième de finale', 'Hors séries'] as const;
+export const HORS_SERIES = NIVEAUX_SERIES.length - 1;
+
+/** Rang final dans un tableau (1, 2, 3, 5, 9…) → indice dans NIVEAUX_SERIES */
+export function niveauDepuisRang(r: number): number {
+  if (r <= 1) return 0;
+  if (r === 2) return 1;
+  if (r <= 4) return 2;
+  if (r <= 8) return 3;
+  return 4;
+}
+
+export interface ContexteTournoi {
+  tournoi: Tournoi;
+  saison: LigneClassement[];
+  /** Classement des séries quand elles se jouent à la ronde (tournoi 1) */
+  seriesRonde?: LigneClassement[];
+  tableauSeries: Tableau | null;
+  tableauConsolation: Tableau | null;
+  champions: Champions;
+}
+
+export function contexteTournoi(data: BockData, id: number): ContexteTournoi {
+  const t = getTournoi(data, id);
+  return {
+    tournoi: t,
+    saison: classementRonde(data, id, 'Saison'),
+    seriesRonde: t.typeSeries === 'ronde' ? classementRonde(data, id, 'Séries') : undefined,
+    tableauSeries: tableauTournoi(data, id, 'Séries'),
+    tableauConsolation: tableauTournoi(data, id, 'Consolation'),
+    champions: championsTournoi(data, id),
+  };
+}
+
+export interface ResultatJoueur {
+  rang: number;
+  nbParticipants: number;
+  /** Rang de saison normalisé : 100 = premier, 0 = dernier */
+  norm: number;
+  ligneSaison: LigneClassement;
+  /** Indice dans NIVEAUX_SERIES ; undefined = inconnu (résultats incomplets ou pas encore joués) */
+  niveauSeries?: number;
+  /** Idem pour la consolation ; undefined si le joueur n'y a pas joué ou si son élimination n'est pas située */
+  niveauConsolation?: number;
+  /** Éliminé de la consolation à une ronde inconnue (matchs non joués : hors de combat = défaite) */
+  elimineConsolation: boolean;
+  champSaison: boolean;
+  champSeries: boolean;
+  champConsolation: boolean;
+}
+
+/**
+ * Résultat d'un joueur dans un tournoi (undefined s'il n'y a pas participé).
+ * Les champions officiels (dont ceux inscrits à la main dans Access) ont toujours
+ * préséance sur le calcul des tableaux, qui peuvent être incomplets.
+ */
+export function resultatJoueur(j: number, ctx: ContexteTournoi): ResultatJoueur | undefined {
+  const { tournoi: t, saison, champions: c } = ctx;
+  const l = saison.find((x) => x.joueur === j);
+  if (!l) return undefined;
+  const r: ResultatJoueur = {
+    rang: l.rang,
+    nbParticipants: saison.length,
+    norm: saison.length > 1 ? Math.round((1 - (l.rang - 1) / (saison.length - 1)) * 100) : 100,
+    ligneSaison: l,
+    champSaison: c.saison === j,
+    champSeries: c.series === j,
+    champConsolation: c.consolation === j,
+    elimineConsolation: false,
+  };
+  const qualifie = l.rang <= t.nbJoueursSeries;
+
+  // Séries
+  if (r.champSeries) r.niveauSeries = 0;
+  else if (!qualifie) r.niveauSeries = HORS_SERIES;
+  else {
+    let rangCalcule: number | undefined;
+    if (ctx.seriesRonde) rangCalcule = ctx.seriesRonde.find((x) => x.joueur === j)?.rang;
+    else if (ctx.tableauSeries) rangCalcule = rangsTableau(ctx.tableauSeries).get(j);
+    // Un « champion » calculé qui contredit le champion officiel : résultat inconnu
+    if (rangCalcule !== undefined && !(rangCalcule === 1 && c.series !== undefined)) r.niveauSeries = niveauDepuisRang(rangCalcule);
+  }
+
+  // Consolation. Règles : sans champion inscrit, la consolation n'a pas été jouée (aucun résultat) ;
+  // avec un champion, les autres joueurs de la consolation ont perdu (un match non joué,
+  // hors de combat, compte comme une défaite) : ronde de l'élimination si elle est connue.
+  if (r.champConsolation) r.niveauConsolation = 0;
+  else if (!qualifie && ctx.tableauConsolation && c.consolation !== undefined) {
+    const rangCalcule = rangsTableau(ctx.tableauConsolation).get(j);
+    if (rangCalcule !== undefined && rangCalcule !== 1) r.niveauConsolation = niveauDepuisRang(rangCalcule);
+    else r.elimineConsolation = true;
+  }
+  return r;
 }

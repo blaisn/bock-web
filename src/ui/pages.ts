@@ -1,5 +1,5 @@
 // Pages : tournois, joueurs, fiche d'un joueur, classement à vie, face-à-face, matchs
-import { champions, classement, faceAFace, type FaceAFace, historiqueJoueur, joueur, parcoursJoueur, nom, nomCourt, statsVie, type StatsVie, tournoisRecentsDabord } from '../calc';
+import { champions, classement, divisionParticipation, divisions, faceAFace, type FaceAFace, historiqueJoueur, joueur, parcoursJoueur, nom, nomCourt, statsVie, type StatsVie, tournoisRecentsDabord } from '../calc';
 import { avis, h, modale, type Child } from '../dom';
 import { blocageMatch } from '../engine/integrite';
 import { cote, type Fiche, ficheVide, pourcentPoints } from '../engine/fiche';
@@ -10,9 +10,11 @@ import type { Joueur, Match, TypeMatch } from '../model';
 const memeMatch = (p: Match, q: Match) =>
   p.tournoi === q.tournoi && p.type === q.type && p.gagnant === q.gagnant && p.perdant === q.perdant && p.ronde === q.ronde && p.idMatch === q.idMatch;
 import { store } from '../store';
-import { type Colonne, colonnesFiche, colonnesTitres, iconeConsolation, lienJoueur, lienTournoi, tableTriable, tdFiche, thFiche, titre } from './commun';
+import { type Colonne, colonnesFiche, colonnesTitres, FILTRES_TYPES, iconeConsolation, resultatTableau, lienJoueur, lienTournoi, tableTriable, tdFiche, thFiche, titre } from './commun';
 import { editerJoueur, nouveauTournoi } from './edition';
 import { graphiqueEvolution, graphiquesFiche } from './graphiques';
+import { lienDivision } from './divisions';
+import { derniereDivision } from '../engine/divisions';
 
 // ---------- Tournois ----------
 
@@ -72,14 +74,7 @@ export function pageJoueurs(): Child {
   );
 }
 
-const resultatTableau = (r?: number, type = 'séries'): Child => {
-  if (r === undefined) return '';
-  if (r === 1) return type === 'séries' ? '🏆 Champion' : [iconeConsolation(), ' Champion'];
-  if (r === 2) return 'Finaliste';
-  if (r === 3) return 'Demi-finale';
-  if (r === 5) return 'Quart de finale';
-  return 'Huitième';
-};
+
 
 export function pageJoueur(id: number): Child {
   const j = joueur(id);
@@ -94,10 +89,21 @@ export function pageJoueur(id: number): Child {
     ['Total', tout?.fiche],
   ];
   const parts = new Map(store.data.participations.filter((p) => p.joueur === id).map((p) => [p.tournoi, p.remarque]));
+  const avecDivisions = divisions().length > 0;
+  const derniere = derniereDivision(store.data, id);
   return h(
     'div',
     null,
-    titre(h('span', null, j.nomCourt, ' ', h('small', null, j.nom)), store.saisie ? h('button', { type: 'button', onclick: () => editerJoueur(j) }, 'Modifier') : null, h('a', { href: `#/face/${id}`, class: 'bouton' }, 'Face-à-face')),
+    titre(
+      h(
+        'span',
+        null,
+        h('span', { class: 'chandail', title: `Numéro de chandail (identifiant ${j.id})` }, j.id),
+        j.nomCourt,
+        ' ',
+        h('small', null, j.nom),
+        avecDivisions && derniere !== null ? h('small', null, ' · ', lienDivision(derniere)) : null,
+      ), store.saisie ? h('button', { type: 'button', onclick: () => editerJoueur(j) }, 'Modifier') : null, h('a', { href: `#/face/${id}`, class: 'bouton' }, 'Face-à-face')),
     j.remarque ? h('p', { class: 'pre' }, j.remarque) : null,
     tout
       ? h(
@@ -122,21 +128,22 @@ export function pageJoueur(id: number): Child {
       h(
         'table',
         { class: 'donnees' },
-        h('thead', null, h('tr', null, h('th', null, 'Tournoi'), h('th', { class: 'num', title: 'Rang de la saison / participants' }, 'Rang'), thFiche(), h('th', null, 'Séries'), h('th', null, 'Consolation'), h('th', null, 'Remarque'))),
+        h('thead', null, h('tr', null, h('th', null, 'Tournoi'), avecDivisions ? h('th', null, 'Division') : null, h('th', { class: 'num', title: 'Rang de la saison / participants' }, 'Rang'), thFiche(), h('th', null, 'Séries'), h('th', null, 'Consolation'), h('th', null, 'Remarque'))),
         h(
           'tbody',
           null,
           hist.map((l) => {
             const t = store.data.tournois.find((x) => x.id === l.tournoi)!;
-            const f = l.saison.FC;
+            const f = l.ligneSaison.FC;
             return h(
               'tr',
               null,
               h('td', null, lienTournoi(t.id, `${annee(t.date)} ${t.lieu}`)),
-              h('td', { class: 'num' }, h('b', null, l.rangSaison), h('span', { class: 'discret' }, `/${l.nbParticipants}`)),
+              avecDivisions ? h('td', null, divisionParticipation(t.id, id) === null ? '' : lienDivision(divisionParticipation(t.id, id))) : null,
+              h('td', { class: 'num' }, h('b', null, l.rang), l.champSaison ? ' ★' : null, h('span', { class: 'discret' }, `/${l.nbParticipants}`)),
               tdFiche(f),
-              h('td', null, resultatTableau(l.rangSeries)),
-              h('td', null, resultatTableau(l.rangConsolation, 'consolation')),
+              h('td', null, resultatTableau(l.niveauSeries, 'séries')),
+              h('td', null, l.elimineConsolation ? h('span', { title: 'Éliminé (match non joué : hors de combat)' }, 'Éliminé') : resultatTableau(l.niveauConsolation, 'consolation', false)),
               h('td', { class: 'remarque' }, parts.get(t.id) ?? ''),
             );
           }),
@@ -148,12 +155,7 @@ export function pageJoueur(id: number): Child {
 
 // ---------- Classement à vie ----------
 
-const FILTRES_TYPES: [string, TypeMatch[]][] = [
-  ['Tous les matchs', ['Saison', 'Séries', 'Finale', 'Consolation']],
-  ['Saison', ['Saison']],
-  ['Séries (et finales)', ['Séries', 'Finale']],
-  ['Consolation', ['Consolation']],
-];
+
 const etatVie = { type: 0, de: 0, a: 0, minPart: 1 };
 
 export function pageVie(): Child {
@@ -180,7 +182,7 @@ export function pageVie(): Child {
           { titre: 'Joueur', cle: (x) => nomCourt(x.joueur), rendu: (x) => lienJoueur(x.joueur) },
           { titre: 'Tourn.', aide: 'Participations', num: true, cle: (x) => x.participations, rendu: (x) => x.participations },
           { titre: 'Rang moy.', aide: 'Rang de saison moyen ramené sur 10 (rang ÷ participants × 10)', num: true, cle: (x) => -x.rangMoyen, rendu: (x) => x.rangMoyen.toFixed(1) },
-          ...colonnesFiche<StatsVie>((x) => x.fiche),
+          ...colonnesFiche<StatsVie>((x) => x.fiche, ['MG', 'PP', 'G0', 'GS']),
           ...colonnesTitres<StatsVie>((x) => x),
         ],
         lignes,

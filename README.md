@@ -119,9 +119,22 @@ Règles de suppression :
 
 Le calcul du CAS et les données qui le servaient (poids, volume, alcool) n'ont pas été repris.
 
+## Divisions
+
+Des divisions (essentiellement géographiques) peuvent être définies dans ⚙ Réglages (poste de saisie). Chaque **participation** d'un joueur à un tournoi peut être associée à une division : un joueur peut donc changer de division au fil des ans.
+
+- **Affectation** : l'outil « Affecter un joueur à une division » des Réglages s'applique à toutes les participations d'un joueur sur une période de tournois, ce qui est pratique pour l'historique. La division se modifie aussi tournoi par tournoi dans la fenêtre des participants, et un nouveau tournoi reprend la dernière division de chaque joueur.
+- **Onglet Divisions** : la liste des divisions et leurs stats, puis la fiche d'une division (fiche à vie, tartes, évolution, tournoi par tournoi, joueurs).
+- **Convention** : la fiche d'une division additionne celles de ses joueurs. Un match entre deux joueurs d'une même division compte pour une victoire et une défaite de la division.
+- **Intégrité** : le nom d'une division est unique, et une division utilisée ne peut pas être supprimée.
+
 ## Mise en ligne sur S3
 
-1. **Créer le bucket**, par exemple dans `ca-central-1`. Désactiver « Bloquer l'accès public », puis appliquer `aws/politique-bucket.json` (lecture publique) après avoir remplacé `NOM-DU-BUCKET`.
+1. **Créer le bucket**, par exemple dans `ca-central-1`, puis le configurer pour une lecture publique **par politique** :
+   ```bash
+   scripts/configurer-bucket.sh NOM-DU-BUCKET
+   ```
+   Le script garde les ACL publiques bloquées, désactive les ACL (« propriétaire du bucket appliqué ») et applique `aws/politique-bucket.json`. N'utilisez pas les ACL (« Rendre public ») : une ACL est attachée à un objet, et chaque publication ou déploiement remplace l'objet par un nouveau, privé. La politique, elle, couvre tous les objets, présents et futurs.
 2. **Ajouter le CORS** (`aws/cors.json`). Il n'est requis que si le site est servi depuis une autre adresse que `https://NOM-DU-BUCKET.s3.REGION.amazonaws.com`, par exemple le point de terminaison « website » ou CloudFront.
 3. **Premier déploiement**, qui envoie aussi les données historiques :
    ```bash

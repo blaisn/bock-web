@@ -5,6 +5,7 @@ import type { BockData } from '../model';
 import { verifierIntegrite } from '../engine/integrite';
 import { signalerErreurs, store } from '../store';
 import { champ, titre } from './commun';
+import { sectionDivisions } from './divisionsReglages';
 
 export function pageReglages(): Child {
   const d = store.data;
@@ -105,6 +106,7 @@ export function pageReglages(): Child {
       ? h('p', { class: 'avertissement' }, 'Cette page est ouverte en http : la publication et le mode hors ligne exigent l’adresse https du bucket (…s3.REGION.amazonaws.com/index.html).')
       : null,
     store.config.dernierePublication ? h('p', { class: 'discret' }, `Dernière publication : ${ilYa(store.config.dernierePublication)} (${dateCourte(store.config.dernierePublication)})`) : null,
+    sectionDivisions(),
     h('h2', null, 'Sauvegardes'),
     h(
       'div',
