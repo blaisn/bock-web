@@ -1,5 +1,5 @@
 // Pages : tournois, joueurs, fiche d'un joueur, classement à vie, face-à-face, matchs
-import { champions, classement, faceAFace, type FaceAFace, historiqueJoueur, joueur, parcoursJoueur, nom, nomCourt, statsVie, type StatsVie, tournoisRecentsDabord } from '../calc';
+import { champions, classement, faceAFace, type FaceAFace, contexte, HORS_SERIES, historiqueJoueur, joueur, NIVEAUX_SERIES, parcoursJoueur, nom, nomCourt, statsVie, type StatsVie, tournoisRecentsDabord } from '../calc';
 import { avis, h, modale, type Child } from '../dom';
 import { blocageMatch } from '../engine/integrite';
 import { cote, type Fiche, ficheVide, pourcentPoints } from '../engine/fiche';
@@ -72,13 +72,12 @@ export function pageJoueurs(): Child {
   );
 }
 
-const resultatTableau = (r?: number, type = 'séries'): Child => {
-  if (r === undefined) return '';
-  if (r === 1) return type === 'séries' ? '🏆 Champion' : [iconeConsolation(), ' Champion'];
-  if (r === 2) return 'Finaliste';
-  if (r === 3) return 'Demi-finale';
-  if (r === 5) return 'Quart de finale';
-  return 'Huitième';
+/** Résultat dans un tableau (indice dans NIVEAUX_SERIES) */
+const resultatTableau = (niveau: number | undefined, type: 'séries' | 'consolation', joue = true): Child => {
+  if (niveau === undefined) return joue ? h('span', { class: 'discret', title: 'Résultat inconnu (résultats incomplets ou pas encore joués)' }, '?') : '';
+  if (niveau === HORS_SERIES) return '';
+  if (niveau === 0) return type === 'séries' ? '🏆 Champion' : [iconeConsolation(), ' Champion'];
+  return NIVEAUX_SERIES[niveau];
 };
 
 export function pageJoueur(id: number): Child {
@@ -128,15 +127,16 @@ export function pageJoueur(id: number): Child {
           null,
           hist.map((l) => {
             const t = store.data.tournois.find((x) => x.id === l.tournoi)!;
-            const f = l.saison.FC;
+            const f = l.ligneSaison.FC;
+            const qualifie = l.rang <= t.nbJoueursSeries;
             return h(
               'tr',
               null,
               h('td', null, lienTournoi(t.id, `${annee(t.date)} ${t.lieu}`)),
-              h('td', { class: 'num' }, h('b', null, l.rangSaison), h('span', { class: 'discret' }, `/${l.nbParticipants}`)),
+              h('td', { class: 'num' }, h('b', null, l.rang), l.champSaison ? ' ★' : null, h('span', { class: 'discret' }, `/${l.nbParticipants}`)),
               tdFiche(f),
-              h('td', null, resultatTableau(l.rangSeries)),
-              h('td', null, resultatTableau(l.rangConsolation, 'consolation')),
+              h('td', null, resultatTableau(l.niveauSeries, 'séries')),
+              h('td', null, resultatTableau(l.niveauConsolation, 'consolation', !qualifie && Boolean(contexte(t.id).tableauConsolation))),
               h('td', { class: 'remarque' }, parts.get(t.id) ?? ''),
             );
           }),
