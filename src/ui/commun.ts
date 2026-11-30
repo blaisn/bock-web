@@ -1,5 +1,5 @@
 import { HORS_SERIES, NIVEAUX_SERIES, nom, nomCourt } from '../calc';
-import type { TypeMatch } from '../model';
+import type { Tournoi, TypeMatch } from '../model';
 import { h, type Child } from '../dom';
 import { cote, type Fiche, pourcentPoints } from '../engine/fiche';
 import { signe, trois } from '../format';
@@ -10,6 +10,12 @@ export const lienJoueur = (id: number, court = true) => h('a', { href: `#/j/${id
 export const iconeConsolation = (titre = 'Consolation') => h('img', { src: 'toilette.png', alt: '🚽', title: titre, class: 'icone-toilette' });
 
 export const lienTournoi = (id: number, texte: Child) => h('a', { href: `#/t/${id}` }, texte);
+
+/** Libellé d'un tournoi : son numéro (séquentiel, sans trous) et son lieu, ex. « 38 · Buckland 3 » */
+export const libelleTournoi = (t: Pick<Tournoi, 'id' | 'lieu'>) => `${t.id} · ${t.lieu}`;
+
+/** Libellé détaillé (infobulles) : « Tournoi 38 · Buckland 3 (2026) » */
+export const libelleTournoiLong = (t: Pick<Tournoi, 'id' | 'lieu' | 'date'>) => `Tournoi ${t.id} · ${t.lieu} (${t.date.slice(0, 4)})`;
 
 /**
  * Colonnes d'une fiche, dans l'ordre de référence (celui du classement à vie) :

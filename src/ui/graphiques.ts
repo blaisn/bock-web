@@ -2,6 +2,7 @@
 import { h, type Child } from '../dom';
 import { type EtapeParcours, HORS_SERIES, NIVEAUX_SERIES } from '../calc';
 import type { Fiche } from '../engine/fiche';
+import { libelleTournoiLong } from './commun';
 
 export interface Tranche {
   libelle: string;
@@ -160,15 +161,14 @@ export function graphiqueEvolution<E extends EtapeEvolution>(etapes: E[], option
   for (const { lib, i } of niveaux) {
     racine.append(svg('line', { x1: G, x2: L - D, y1: yB(i), y2: yB(i), class: 'ev-grille' }), txt(G - 8, yB(i) + 4, lib === 'Quart de finale' ? 'Quart' : lib === 'Huitième de finale' ? 'Huitième' : lib === 'Demi-finale' ? 'Demi' : lib, { class: 'ev-axe', 'text-anchor': 'end' }));
   }
-  // Années (axe du bas) : une étiquette environ tous les 5 ans
-  let derniere = -99;
+  racine.append(txt(G - 8, H - 10, 'Tournoi', { class: 'ev-axe', 'text-anchor': 'end' }));
+  // Numéros de tournoi (axe du bas) : le premier, les multiples de 5 et le dernier
   etapes.forEach((e, i) => {
-    const an = Number(e.tournoi.date.slice(0, 4));
-    if (i === 0 || i === n - 1 || an - derniere >= 5) {
-      if (i !== n - 1 && n - 1 - i < 3 && i !== 0) return;
-      racine.append(txt(x(i), H - 10, String(an), { class: 'ev-axe', 'text-anchor': 'middle' }));
-      derniere = an;
-    }
+    const no = e.tournoi.id;
+    const extremite = i === 0 || i === n - 1;
+    // Pas de multiple de 5 trop près du dernier numéro (chevauchement)
+    if (!extremite && (no % 5 !== 0 || n - 1 - i < 2)) return;
+    racine.append(txt(x(i), H - 10, String(no), { class: 'ev-axe', 'text-anchor': 'middle' }));
   });
 
   // Moyenne mobile (3 dernières participations), segments pointillés à travers les absences
@@ -214,7 +214,7 @@ export function graphiqueEvolution<E extends EtapeEvolution>(etapes: E[], option
       repere.setAttribute('x2', String(x(i)));
       repere.classList.add('visible');
       const t = e.tournoi;
-      const lignes: Child[] = [h('b', null, `${t.date.slice(0, 4)} · ${t.lieu}`)];
+      const lignes: Child[] = [h('b', null, libelleTournoiLong(t))];
       if (!e.present) lignes.push(h('span', null, 'Absent'));
       else {
         const ep = e as unknown as EtapeParcours;

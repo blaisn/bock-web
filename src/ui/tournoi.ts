@@ -4,12 +4,12 @@ import { avis, h, modale, type Child } from '../dom';
 import type { Tableau, MatchTableau, Case } from '../engine/bracket';
 import type { LigneClassement } from '../engine/classement';
 import type { Fiche } from '../engine/fiche';
-import { matchsDuTournoi } from '../engine/integrite';
+import { matchsDuTournoi, renumeroterTournois } from '../engine/integrite';
 import { participantsTournoi } from '../engine/tournoi';
 import { dateCourte, heure } from '../format';
 import type { Match, Tournoi, TypeMatch } from '../model';
 import { store } from '../store';
-import { iconeConsolation, lienJoueur, tdFiche, thFiche, titre } from './commun';
+import { iconeConsolation, libelleTournoiLong, lienJoueur, tdFiche, thFiche, titre } from './commun';
 import { ouvrirSaisie } from './saisie';
 import { editerParametres, editerParticipants } from './edition';
 
@@ -54,7 +54,7 @@ export function pageTournoi(id: number, onglet?: string): Child {
     'div',
     null,
     titre(
-      h('span', null, `${t.lieu} `, h('small', null, `· ${dateCourte(t.date)} · tournoi no ${t.id}`)),
+      h('span', null, `${t.lieu} `, h('small', null, `· tournoi no ${t.id} · ${dateCourte(t.date)}`)),
       navigationTournois(id, onglet),
     ),
     h(
@@ -88,7 +88,7 @@ function navigationTournois(id: number, onglet?: string): Child {
   const v = voisins(id);
   const bouton = (cible: Tournoi | undefined, symbole: string, libelle: string) =>
     cible
-      ? h('a', { href: lienTournoiOnglet(cible.id, onglet), class: 'bouton nav-tournoi', title: `${libelle} : ${cible.date.slice(0, 4)} ${cible.lieu}` }, symbole)
+      ? h('a', { href: lienTournoiOnglet(cible.id, onglet), class: 'bouton nav-tournoi', title: `${libelle} : ${libelleTournoiLong(cible)}` }, symbole)
       : h('span', { class: 'bouton nav-tournoi inactif', 'aria-disabled': 'true', title: libelle }, symbole);
   return h(
     'nav',
@@ -342,7 +342,7 @@ function supprimerTournoi(t: Tournoi) {
     ]);
     return;
   }
-  modale('Supprimer le tournoi', h('p', null, `Supprimer « ${t.lieu} » (${dateCourte(t.date)}) et ses inscriptions ? Aucun match n’y est saisi.`), [
+  modale('Supprimer le tournoi', h('p', null, `Supprimer le tournoi no ${t.id} « ${t.lieu} » (${dateCourte(t.date)}) et ses inscriptions ? Aucun match n’y est saisi. Les tournois suivants seront renumérotés pour éviter un trou.`), [
     { texte: 'Annuler', action: () => {} },
     {
       texte: 'Supprimer',
@@ -352,6 +352,8 @@ function supprimerTournoi(t: Tournoi) {
           if (matchsDuTournoi(d, t.id).length) throw new Error('Ce tournoi a des matchs.');
           d.tournois = d.tournois.filter((x) => x.id !== t.id);
           d.participations = d.participations.filter((x) => x.tournoi !== t.id);
+          // Numéros séquentiels sans trous : les tournois suivants sont renumérotés
+          renumeroterTournois(d);
         });
         if (!ok) return false;
         avis('Tournoi supprimé');

@@ -2,7 +2,7 @@
 import { avis, h, modale, type Child } from '../dom';
 import { dateCourte, ilYa } from '../format';
 import type { BockData } from '../model';
-import { verifierIntegrite } from '../engine/integrite';
+import { renumeroterTournois, verifierIntegrite } from '../engine/integrite';
 import { signalerErreurs, store } from '../store';
 import { champ, titre } from './commun';
 import { sectionDivisions } from './divisionsReglages';
@@ -71,7 +71,35 @@ export function pageReglages(): Child {
       : null,
     h('p', { class: 'discret' }, resume),
     store.erreursLocales.length
-      ? h('p', { class: 'avertissement' }, `${store.erreursLocales.length} problème(s) d’intégrité dans les données de ce navigateur : la publication est bloquée. `, h('button', { type: 'button', class: 'mini', onclick: () => signalerErreurs('Problèmes d’intégrité', store.erreursLocales) }, 'Voir'))
+      ? h(
+          'p',
+          { class: 'avertissement' },
+          `${store.erreursLocales.length} problème(s) d’intégrité dans les données de ce navigateur : la publication est bloquée. `,
+          h('button', { type: 'button', class: 'mini', onclick: () => signalerErreurs('Problèmes d’intégrité', store.erreursLocales) }, 'Voir'),
+          store.erreursLocales.some((x) => x.startsWith('Numéros de tournoi'))
+            ? [
+                ' ',
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    class: 'mini',
+                    onclick: () => {
+                      const d = structuredClone(store.data);
+                      renumeroterTournois(d);
+                      const refus = store.remplacer(d);
+                      if (refus.length) signalerErreurs('Renumérotation impossible', refus);
+                      else {
+                        avis('Tournois renumérotés de 1 à ' + d.tournois.length);
+                        if (store.config.autoPublier) void store.publier();
+                      }
+                    },
+                  },
+                  'Renuméroter les tournois',
+                ),
+              ]
+            : null,
+        )
       : null,
     h('h2', null, 'Publication dans S3'),
     h(

@@ -3,14 +3,14 @@ import { champions, classement, divisionParticipation, divisions, faceAFace, typ
 import { avis, h, modale, type Child } from '../dom';
 import { blocageMatch } from '../engine/integrite';
 import { cote, type Fiche, ficheVide, pourcentPoints } from '../engine/fiche';
-import { annee, dateCourte, heure } from '../format';
+import { dateCourte, heure } from '../format';
 import type { Joueur, Match, TypeMatch } from '../model';
 
 /** Même match (comparaison par contenu : les objets sont copiés à chaque transaction) */
 const memeMatch = (p: Match, q: Match) =>
   p.tournoi === q.tournoi && p.type === q.type && p.gagnant === q.gagnant && p.perdant === q.perdant && p.ronde === q.ronde && p.idMatch === q.idMatch;
 import { store } from '../store';
-import { type Colonne, colonnesFiche, colonnesTitres, FILTRES_TYPES, iconeConsolation, resultatTableau, lienJoueur, lienTournoi, tableTriable, tdFiche, thFiche, titre } from './commun';
+import { type Colonne, colonnesFiche, colonnesTitres, FILTRES_TYPES, iconeConsolation, libelleTournoi, lienJoueur, lienTournoi, resultatTableau, tableTriable, tdFiche, thFiche, titre } from './commun';
 import { editerJoueur, nouveauTournoi } from './edition';
 import { graphiqueEvolution, graphiquesFiche } from './graphiques';
 import { lienDivision } from './divisions';
@@ -35,8 +35,8 @@ export function pageTournois(): Child {
         return h(
           'a',
           { href: `#/t/${t.id}`, class: `carte-tournoi ${i === 0 ? 'recent' : ''}` },
-          h('div', { class: 'ct-annee' }, annee(t.date)),
-          h('div', { class: 'ct-corps' }, h('div', { class: 'ct-lieu' }, t.lieu, enCours && i === 0 ? h('span', { class: 'pastille' }, 'en cours') : null), h('div', { class: 'ct-details' }, `${dateCourte(t.date)} · ${nb} joueurs · no ${t.id}`)),
+          h('div', { class: 'ct-numero', title: `Tournoi no ${t.id}` }, t.id),
+          h('div', { class: 'ct-corps' }, h('div', { class: 'ct-lieu' }, t.lieu, enCours && i === 0 ? h('span', { class: 'pastille' }, 'en cours') : null), h('div', { class: 'ct-details' }, `${dateCourte(t.date)} · ${nb} joueurs`)),
           h(
             'div',
             { class: 'ct-champions' },
@@ -121,7 +121,7 @@ export function pageJoueur(id: number): Child {
     tout && tout.fiche.MG + tout.fiche.MP > 0 ? graphiquesFiche(tout.fiche) : null,
     hist.length > 1 ? graphiqueEvolution(parcoursJoueur(id)) : null,
     h('h2', null, 'Tournoi par tournoi'),
-    h('p', { class: 'discret' }, 'Rang et fiche de la saison régulière, puis résultat en séries ou en consolation.'),
+    h('p', { class: 'discret' }, 'Rang de la saison régulière, fiche de tous les matchs du tournoi (saison, séries et consolation), puis résultat en séries ou en consolation.'),
     h(
       'div',
       { class: 'defile' },
@@ -134,11 +134,11 @@ export function pageJoueur(id: number): Child {
           null,
           hist.map((l) => {
             const t = store.data.tournois.find((x) => x.id === l.tournoi)!;
-            const f = l.ligneSaison.FC;
+            const f = l.ficheTournoi;
             return h(
               'tr',
               null,
-              h('td', null, lienTournoi(t.id, `${annee(t.date)} ${t.lieu}`)),
+              h('td', null, lienTournoi(t.id, libelleTournoi(t))),
               avecDivisions ? h('td', null, divisionParticipation(t.id, id) === null ? '' : lienDivision(divisionParticipation(t.id, id))) : null,
               h('td', { class: 'num' }, h('b', null, l.rang), l.champSaison ? ' ★' : null, h('span', { class: 'discret' }, `/${l.nbParticipants}`)),
               tdFiche(f),
@@ -163,7 +163,7 @@ export function pageVie(): Child {
   if (!etatVie.de) etatVie.de = ts[0]?.id ?? 0;
   if (!etatVie.a) etatVie.a = ts[ts.length - 1]?.id ?? 0;
   const zone = h('div');
-  const opts = (sel: number) => ts.map((t) => h('option', { value: t.id, selected: t.id === sel }, `${annee(t.date)} ${t.lieu}`));
+  const opts = (sel: number) => ts.map((t) => h('option', { value: t.id, selected: t.id === sel }, libelleTournoi(t)));
   const selType = h('select', { onchange: (e: Event) => { etatVie.type = Number((e.target as HTMLSelectElement).value); rendre(); } }, FILTRES_TYPES.map(([l], i) => h('option', { value: i, selected: i === etatVie.type }, l)));
   const selDe = h('select', { onchange: (e: Event) => { etatVie.de = Number((e.target as HTMLSelectElement).value); rendre(); } }, opts(etatVie.de));
   const selA = h('select', { onchange: (e: Event) => { etatVie.a = Number((e.target as HTMLSelectElement).value); rendre(); } }, opts(etatVie.a));
@@ -297,7 +297,7 @@ function vueDuel(a: number, b: number): Child {
             return h(
               'tr',
               { class: m.gagnant === a ? 'gagne' : 'perd' },
-              h('td', null, lienTournoi(t.id, `${annee(t.date)} ${t.lieu}`)),
+              h('td', null, lienTournoi(t.id, libelleTournoi(t))),
               h('td', null, m.type),
               h('td', { class: 'fort' }, nomCourt(m.gagnant)),
               h('td', { class: 'num fort' }, `${m.scoreG}-${m.scoreP}`),
@@ -336,7 +336,7 @@ export function pageMatchs(param?: string, x?: number, y?: number): Child {
     const blocage = blocageMatch(store.data, m);
     if (blocage) return avis(blocage, 'erreur');
     const t = store.data.tournois.find((z) => z.id === m.tournoi)!;
-    modale('Supprimer ce match ?', h('p', null, `${nomCourt(m.gagnant)} ${m.scoreG}-${m.scoreP} ${nomCourt(m.perdant)} — ${m.type}, ${annee(t.date)} ${t.lieu}`), [
+    modale('Supprimer ce match ?', h('p', null, `${nomCourt(m.gagnant)} ${m.scoreG}-${m.scoreP} ${nomCourt(m.perdant)} — ${m.type}, tournoi ${libelleTournoi(t)}`), [
       { texte: 'Annuler', action: () => {} },
       { texte: 'Supprimer', classe: 'danger', action: () => store.modifier((d) => { d.matchs = d.matchs.filter((z) => !memeMatch(z, m)); }) },
     ]);
@@ -371,7 +371,7 @@ export function pageMatchs(param?: string, x?: number, y?: number): Child {
               return h(
                 'tr',
                 null,
-                h('td', null, lienTournoi(t.id, `${annee(t.date)} ${t.lieu}`)),
+                h('td', null, lienTournoi(t.id, libelleTournoi(t))),
                 h('td', null, m.type),
                 h('td', null, lienJoueur(m.gagnant)),
                 h('td', { class: 'num fort' }, `${m.scoreG}-${m.scoreP}`),
@@ -398,7 +398,7 @@ export function pageMatchs(param?: string, x?: number, y?: number): Child {
     h(
       'div',
       { class: 'filtres' },
-      h('label', null, 'Tournoi ', h('select', { onchange: (e: Event) => { etat.tournoi = num(e) ?? 0; rendre(); } }, h('option', { value: '' }, 'tous'), ts.map((t) => h('option', { value: t.id, selected: t.id === etat.tournoi }, `${annee(t.date)} ${t.lieu}`)))),
+      h('label', null, 'Tournoi ', h('select', { onchange: (e: Event) => { etat.tournoi = num(e) ?? 0; rendre(); } }, h('option', { value: '' }, 'tous'), ts.map((t) => h('option', { value: t.id, selected: t.id === etat.tournoi }, libelleTournoi(t))))),
       h('label', null, 'Type ', h('select', { onchange: (e: Event) => { etat.type = (e.target as HTMLSelectElement).value; rendre(); } }, h('option', { value: '' }, 'tous'), ['Saison', 'Séries', 'Consolation'].map((z) => h('option', { value: z, selected: z === etat.type }, z)))),
       h('label', null, 'Joueur ', h('select', { onchange: (e: Event) => { etat.a = num(e); rendre(); } }, optJ(etat.a))),
       h('label', null, 'contre ', h('select', { onchange: (e: Event) => { etat.b = num(e); rendre(); } }, optJ(etat.b))),
