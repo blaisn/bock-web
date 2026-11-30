@@ -78,6 +78,11 @@ export function verifierIntegrite(data: BockData): string[] {
     if (ci) for (const [k, v] of Object.entries(ci)) if (v != null && !joueurs.has(v)) e.push(`Tournoi no ${t.id} : champion ${k} inscrit inexistant (#${v}).`);
   }
 
+  // Numéros de tournoi séquentiels, sans trous : 1 à N
+  const ids = [...tournois.keys()].filter(entierPositif).sort((a, b) => a - b);
+  const manquants = ids.length ? Array.from({ length: ids[ids.length - 1] }, (_, i) => i + 1).filter((i) => !tournois.has(i)) : [];
+  if (manquants.length) e.push(`Numéros de tournoi non consécutifs : il manque le${manquants.length > 1 ? 's' : ''} no ${manquants.join(', ')}.`);
+
   // --- Participations
   const inscrits = new Set<string>();
   const nbParTournoi = new Map<number, number>();
@@ -134,6 +139,21 @@ export function verifierIntegrite(data: BockData): string[] {
     }
   }
   return e;
+}
+
+/**
+ * Renumérote les tournois 1 à N dans l'ordre chronologique (date, puis ancien numéro),
+ * en mettant à jour les participations et les matchs. Modifie `data` et retourne
+ * la correspondance ancien → nouveau numéro.
+ */
+export function renumeroterTournois(data: BockData): Map<number, number> {
+  const ordre = [...data.tournois].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
+  const nouveaux = new Map(ordre.map((t, i) => [t.id, i + 1]));
+  for (const t of data.tournois) t.id = nouveaux.get(t.id)!;
+  data.tournois.sort((a, b) => a.id - b.id);
+  for (const p of data.participations) p.tournoi = nouveaux.get(p.tournoi) ?? p.tournoi;
+  for (const m of data.matchs) m.tournoi = nouveaux.get(m.tournoi) ?? m.tournoi;
+  return nouveaux;
 }
 
 // ---------- Règles de suppression ----------

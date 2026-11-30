@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { BockData } from '../src/model';
-import { blocageMatch, verifierIntegrite } from '../src/engine/integrite';
+import { blocageMatch, renumeroterTournois, verifierIntegrite } from '../src/engine/integrite';
 
 const original: BockData = JSON.parse(readFileSync(new URL('../data-import/bock.json', import.meta.url), 'utf8'));
 const copie = (): BockData => structuredClone(original);
@@ -28,6 +28,12 @@ describe('Intégrité', () => {
     ['position manquante', (d) => delete d.matchs.find((m) => m.tournoi === 38 && m.type === 'Séries')!.ronde, /position/],
     ['trop de joueurs en séries', (d) => (d.tournois.find((t) => t.id === 38)!.nbJoueursSeries = 9), /joueurs en séries/],
     ['tournoi supprimé avec ses matchs', (d) => (d.tournois = d.tournois.filter((t) => t.id !== 38)), /tournoi inexistant/],
+    ['numéros de tournoi avec un trou', (d) => {
+      const t = d.tournois.find((x) => x.id === 38)!;
+      t.id = 40;
+      for (const p of d.participations) if (p.tournoi === 38) p.tournoi = 40;
+      for (const m of d.matchs) if (m.tournoi === 38) m.tournoi = 40;
+    }, /il manque les no 38, 39/],
     ['division en double', (d) => (d.divisions = [{ id: 1, nom: 'Beauce' }, { id: 1, nom: 'Québec' }]), /Division no 1 en double/],
     ['nom de division en double', (d) => (d.divisions = [{ id: 1, nom: 'Beauce' }, { id: 2, nom: 'beauce' }]), /en double/],
     ['participation → division', (d) => (d.participations[0].division = 9), /division inexistante/],
@@ -49,6 +55,22 @@ describe('Intégrité', () => {
 
   it('format invalide', () => {
     expect(verifierIntegrite({} as BockData)[0]).toMatch(/Format/);
+  });
+});
+
+describe('Renumérotation des tournois', () => {
+  it('supprimer un tournoi au milieu puis renuméroter : 1 à N, références à jour', () => {
+    const d = copie();
+    const avant = d.matchs.filter((m) => m.tournoi === 38).length;
+    // retirer le tournoi 20 et ce qui s'y rattache (cas d'essai)
+    d.tournois = d.tournois.filter((t) => t.id !== 20);
+    d.participations = d.participations.filter((p) => p.tournoi !== 20);
+    d.matchs = d.matchs.filter((m) => m.tournoi !== 20);
+    expect(verifierIntegrite(d).join()).toMatch(/il manque le no 20/);
+    renumeroterTournois(d);
+    expect(verifierIntegrite(d)).toEqual([]);
+    expect(d.tournois.map((t) => t.id)).toEqual(Array.from({ length: 37 }, (_, i) => i + 1));
+    expect(d.matchs.filter((m) => m.tournoi === 37).length).toBe(avant); // l'ancien 38 est devenu 37
   });
 });
 

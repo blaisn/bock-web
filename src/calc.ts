@@ -128,6 +128,7 @@ export const contexte = (id: number): ContexteTournoi =>
     tableauSeries: tableau(id, 'Séries'),
     tableauConsolation: tableau(id, 'Consolation'),
     champions: champions(id),
+    matchs: store.data.matchs.filter((m) => m.tournoi === id),
   }));
 
 export interface LigneHistorique extends ResultatJoueur {

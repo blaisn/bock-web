@@ -90,8 +90,8 @@ export interface EtapeDivision {
   norm?: number;
   meilleurRang?: number;
   nbParticipants?: number;
-  /** Fiche de saison des membres (somme) */
-  ficheSaison?: Fiche;
+  /** Fiche des membres sur tous les matchs du tournoi (somme) */
+  ficheTournoi?: Fiche;
   /** Meilleur niveau atteint en séries par un membre (indice dans NIVEAUX_SERIES) */
   niveauSeries?: number;
   champSaison: boolean;
@@ -113,8 +113,8 @@ export function parcoursDivision(data: BockData, d: CleDivision, contexte: (id: 
       e.norm = res.reduce((s, r) => s + r.norm, 0) / res.length;
       e.meilleurRang = Math.min(...res.map((r) => r.rang));
       e.nbParticipants = ctx.saison.length;
-      e.ficheSaison = res.reduce((f, r) => {
-        for (const k of Object.keys(f) as (keyof Fiche)[]) f[k] += r.ligneSaison.FC[k];
+      e.ficheTournoi = res.reduce((f, r) => {
+        for (const k of Object.keys(f) as (keyof Fiche)[]) f[k] += r.ficheTournoi[k];
         return f;
       }, ficheVide());
       const niveaux = res.map((r) => r.niveauSeries).filter((n): n is number => n !== undefined);

@@ -132,6 +132,8 @@ export interface ContexteTournoi {
   tableauSeries: Tableau | null;
   tableauConsolation: Tableau | null;
   champions: Champions;
+  /** Tous les matchs du tournoi (saison, séries, finale, consolation) */
+  matchs: Match[];
 }
 
 export function contexteTournoi(data: BockData, id: number): ContexteTournoi {
@@ -143,7 +145,18 @@ export function contexteTournoi(data: BockData, id: number): ContexteTournoi {
     tableauSeries: tableauTournoi(data, id, 'Séries'),
     tableauConsolation: tableauTournoi(data, id, 'Consolation'),
     champions: championsTournoi(data, id),
+    matchs: matchsTournoi(data, id),
   };
+}
+
+/** Fiche d'un joueur sur une liste de matchs */
+export function ficheJoueur(matchs: Match[], j: number): Fiche {
+  const f = ficheVide();
+  for (const m of matchs) {
+    if (m.gagnant === j) inscrireResultat(f, m.scoreG, m.scoreP, m.blanchissage, m.supplementaire);
+    else if (m.perdant === j) inscrireResultat(f, m.scoreP, m.scoreG, m.blanchissage, m.supplementaire);
+  }
+  return f;
 }
 
 export interface ResultatJoueur {
@@ -152,6 +165,8 @@ export interface ResultatJoueur {
   /** Rang de saison normalisé : 100 = premier, 0 = dernier */
   norm: number;
   ligneSaison: LigneClassement;
+  /** Fiche de tous les matchs du tournoi : saison, séries, finale et consolation */
+  ficheTournoi: Fiche;
   /** Indice dans NIVEAUX_SERIES ; undefined = inconnu (résultats incomplets ou pas encore joués) */
   niveauSeries?: number;
   /** Idem pour la consolation ; undefined si le joueur n'y a pas joué ou si son élimination n'est pas située */
@@ -177,6 +192,7 @@ export function resultatJoueur(j: number, ctx: ContexteTournoi): ResultatJoueur 
     nbParticipants: saison.length,
     norm: saison.length > 1 ? Math.round((1 - (l.rang - 1) / (saison.length - 1)) * 100) : 100,
     ligneSaison: l,
+    ficheTournoi: ficheJoueur(ctx.matchs, j),
     champSaison: c.saison === j,
     champSeries: c.series === j,
     champConsolation: c.consolation === j,

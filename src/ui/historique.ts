@@ -2,7 +2,7 @@
 import { type EtapeParcours, HORS_SERIES, NIVEAUX_SERIES, nom, nomCourt, parcoursJoueur, statsVie, tournoisRecentsDabord } from '../calc';
 import { h, type Child } from '../dom';
 import { store } from '../store';
-import { iconeConsolation, lienJoueur, titre } from './commun';
+import { iconeConsolation, libelleTournoiLong, lienJoueur, titre } from './commun';
 
 type Mode = 'saison' | 'series';
 type Tri = 'debut' | 'participations' | 'rang' | 'nom';
@@ -38,7 +38,7 @@ function contenu(e: EtapeParcours, mode: Mode): Child {
 
 function infobulle(e: EtapeParcours): string {
   const t = e.tournoi;
-  const l = [`${t.date.slice(0, 4)} · ${t.lieu}`];
+  const l = [libelleTournoiLong(t)];
   if (!e.present) return `${l[0]}\nAbsent`;
   l.push(`Saison : ${ordinal(e.rang!)} sur ${e.nbParticipants}${e.champSaison ? ' ★ champion' : ''}`);
   if (e.niveauSeries !== undefined) l.push(e.niveauSeries === HORS_SERIES ? 'Séries : non qualifié' : `Séries : ${NIVEAUX_SERIES[e.niveauSeries].toLowerCase()}${e.champSeries ? ' 🏆' : ''}`);
@@ -84,7 +84,7 @@ export function pageHistorique(): Child {
               null,
               h('th', { class: 'ch-joueur' }, 'Joueur'),
               h('th', { class: 'ch-nb', title: 'Participations' }, 'T.'),
-              tournois.map((t) => h('th', { title: `${t.date.slice(0, 4)} · ${t.lieu}` }, h('a', { href: `#/t/${t.id}` }, t.date.slice(2, 4)))),
+              tournois.map((t) => h('th', { title: libelleTournoiLong(t) }, h('a', { href: `#/t/${t.id}` }, t.id))),
             ),
           ),
           h(

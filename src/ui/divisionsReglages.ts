@@ -1,8 +1,9 @@
 // Réglages (poste de saisie) : liste des divisions et affectation des joueurs par période
 import { divisions, nomCourt } from '../calc';
 import { avis, h, type Child } from '../dom';
-import { annee } from '../format';
+
 import { store } from '../store';
+import { libelleTournoi } from './commun';
 import { selectDivision } from './edition';
 
 const utilisations = (id: number) => store.data.participations.filter((p) => p.division === id).length;
@@ -85,7 +86,7 @@ function outilAffectation(): Child {
   const ts = [...store.data.tournois].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
   const selJoueur = h('select', null, joueurs.map((j) => h('option', { value: j.id }, `${j.nomCourt} (${j.nom})`)));
   const selDivision = selectDivision(null, 'Aucune division');
-  const optionsTournois = () => ts.map((t) => h('option', { value: t.id }, `${annee(t.date)} ${t.lieu}`));
+  const optionsTournois = () => ts.map((t) => h('option', { value: t.id }, libelleTournoi(t)));
   const selDe = h('select', null, optionsTournois());
   const selA = h('select', null, optionsTournois());
   const resume = h('p', { class: 'discret' });

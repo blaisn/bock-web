@@ -654,7 +654,7 @@ ul.participants {
 .carte-tournoi.recent {
   background: linear-gradient(135deg, #fff9ea, #f6e7c3);
 }
-.ct-annee {
+.ct-numero {
   font-family: Georgia, serif;
   font-size: 1.25rem;
   font-weight: 700;

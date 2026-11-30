@@ -3,9 +3,9 @@ import { divisions, membresDiv, nomDivision, parcoursDiv, statsDivisionsVie } fr
 import { h, type Child } from '../dom';
 import type { CleDivision, EtapeDivision, StatsDivision } from '../engine/divisions';
 import { type Fiche, ficheVide } from '../engine/fiche';
-import { annee } from '../format';
+
 import { store } from '../store';
-import { colonnesFiche, colonnesTitres, FILTRES_TYPES, iconeConsolation, lienJoueur, lienTournoi, resultatTableau, tableTriable, tdFiche, thFiche, titre } from './commun';
+import { colonnesFiche, colonnesTitres, FILTRES_TYPES, iconeConsolation, libelleTournoi, lienJoueur, lienTournoi, resultatTableau, tableTriable, tdFiche, thFiche, titre } from './commun';
 import { graphiqueEvolution, graphiquesFiche } from './graphiques';
 
 /** Identifiant dans l'adresse : 0 = sans division */
@@ -113,7 +113,7 @@ export function pageDivision(id: number): Child {
               })
             : null,
           h('h2', null, 'Tournoi par tournoi'),
-          h('p', { class: 'discret' }, 'Joueurs de la division, meilleur rang et fiche de la saison (somme), puis meilleur résultat en séries.'),
+          h('p', { class: 'discret' }, 'Joueurs de la division, meilleur rang de la saison, fiche de tous leurs matchs du tournoi (saison, séries et consolation), puis meilleur résultat en séries.'),
           h(
             'div',
             { class: 'defile' },
@@ -128,10 +128,10 @@ export function pageDivision(id: number): Child {
                   h(
                     'tr',
                     null,
-                    h('td', null, lienTournoi(e.tournoi.id, `${annee(e.tournoi.date)} ${e.tournoi.lieu}`)),
+                    h('td', null, lienTournoi(e.tournoi.id, libelleTournoi(e.tournoi))),
                     h('td', { class: 'membres' }, e.membres.map((j, i) => [i ? ', ' : '', lienJoueur(j)])),
                     h('td', { class: 'num' }, h('b', null, e.meilleurRang), h('span', { class: 'discret' }, `/${e.nbParticipants}`)),
-                    tdFiche(e.ficheSaison ?? ficheVide()),
+                    tdFiche(e.ficheTournoi ?? ficheVide()),
                     h('td', null, resultatTableau(e.niveauSeries, 'séries')),
                     h('td', null, e.champSaison ? '★ ' : '', e.champSeries ? '🏆 ' : '', e.champConsolation ? iconeConsolation() : ''),
                   ),
