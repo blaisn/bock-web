@@ -35,40 +35,73 @@ export function ouvrirSaisie(c: ContexteSaisie): void {
   const s2Init = existant ? (existant.gagnant === c.joueur2 ? existant.scoreG : existant.scoreP) : '';
   const dh = existant?.dateHeure || maintenantLocal();
 
-  const in1 = h('input', { type: 'number', min: 0, max: max + 1, value: s1Init, class: 'score', inputmode: 'numeric' });
-  const in2 = h('input', { type: 'number', min: 0, max: max + 1, value: s2Init, class: 'score', inputmode: 'numeric' });
+  // Pointages choisis par tuiles (null = rien de choisi)
+  let s1: number | null = s1Init === '' ? null : Number(s1Init);
+  let s2: number | null = s2Init === '' ? null : Number(s2Init);
+  const valeurs = Array.from({ length: max + 2 }, (_, i) => i);
+  const permis = (v: number, autre: number | null) =>
+    autre === null || (scoreValide(max, v, autre) && !(v === 0 && autre === 0));
+  const tuiles = (cote: 1 | 2) =>
+    valeurs.map((v) =>
+      h('button', {
+        type: 'button',
+        class: 'tuile',
+        'data-v': v,
+        onclick: () => choisir(cote, v),
+      }, String(v)),
+    );
+  const t1 = tuiles(1);
+  const t2 = tuiles(2);
   const inDate = h('input', { type: 'date', value: dh.slice(0, 10) });
   const inHeure = h('input', { type: 'time', value: dh.slice(11, 16) });
   const inRem = h('textarea', { rows: 2, placeholder: 'Remarque (facultatif)' }, existant?.remarque ?? '');
   const badges = h('div', { class: 'badges' });
   const message = h('div', { class: 'erreur' });
 
-  const lire = (i: HTMLInputElement) => (i.value === '' ? NaN : Number(i.value));
+  const majTuiles = (liste: HTMLButtonElement[], moi: number | null, autre: number | null) => {
+    for (const b of liste) {
+      const v = Number(b.dataset.v);
+      const choisi = v === moi;
+      b.classList.toggle('choisie', choisi);
+      b.setAttribute('aria-pressed', String(choisi));
+      b.disabled = !choisi && !permis(v, autre);
+    }
+  };
   const majBadges = () => {
-    const a = lire(in1);
-    const b = lire(in2);
+    majTuiles(t1, s1, s2);
+    majTuiles(t2, s2, s1);
     badges.replaceChildren();
     message.textContent = '';
-    if (Number.isNaN(a) || Number.isNaN(b)) return;
-    if (!scoreValide(max, a, b)) message.textContent = `Pointage invalide pour un match à ${max} points`;
-    else if (a === 0 && b === 0) badges.append(h('span', { class: 'badge' }, 'Match non joué (sera effacé)'));
-    if (estBlanchissage(max, a, b)) badges.append(h('span', { class: 'badge blanchissage' }, 'Blanchissage'));
-    if (estSupplementaire(max, a, b)) badges.append(h('span', { class: 'badge supplementaire' }, 'Supplémentaire'));
+    if (s1 === null || s2 === null) return;
+    if (!scoreValide(max, s1, s2)) message.textContent = `Pointage invalide pour un match à ${max} points`;
+    if (estBlanchissage(max, s1, s2)) badges.append(h('span', { class: 'badge blanchissage' }, 'Blanchissage'));
+    if (estSupplementaire(max, s1, s2)) badges.append(h('span', { class: 'badge supplementaire' }, 'Supplémentaire'));
   };
-  const auto = (saisi: HTMLInputElement, autre: HTMLInputElement) => () => {
-    const v = lire(saisi);
-    if (!Number.isNaN(v)) {
-      const d = scoreParDefaut(max, v);
-      if (d !== null) autre.value = String(d);
-    }
+  const choisir = (cote: 1 | 2, v: number) => {
+    const moi = cote === 1 ? s1 : s2;
+    let autre = cote === 1 ? s2 : s1;
+    const nouveau = moi === v ? null : v;
+    if (nouveau !== null && autre === null) autre = scoreParDefaut(max, nouveau);
+    if (cote === 1) [s1, s2] = [nouveau, autre];
+    else [s2, s1] = [nouveau, autre];
     majBadges();
   };
-  in1.addEventListener('input', auto(in1, in2));
-  in2.addEventListener('input', auto(in2, in1));
+  const inverser = h('button', {
+    type: 'button',
+    class: 'inverser',
+    title: 'Inverser les pointages',
+    'aria-label': 'Inverser les pointages',
+    onclick: () => {
+      [s1, s2] = [s2, s1];
+      majBadges();
+    },
+  }, '⇄');
   majBadges();
 
-  const ligne = (j: number, input: HTMLInputElement) =>
-    h('div', { class: 'saisie-joueur' }, h('span', { class: 'saisie-nom', title: nom(j) }, nomCourt(j)), input);
+  const ligne = (j: number, liste: HTMLButtonElement[]) =>
+    h('div', { class: 'saisie-joueur' },
+      h('span', { class: 'saisie-nom', title: nom(j) }, nomCourt(j)),
+      h('div', { class: 'tuiles', role: 'group', 'aria-label': `Pointage de ${nom(j)}` }, ...liste));
 
   const enregistrer = (a: number, b: number): boolean => {
     if (verrou) {
@@ -114,7 +147,7 @@ export function ouvrirSaisie(c: ContexteSaisie): void {
       classe: 'danger',
       action: () => (confirm(`Supprimer le match ${nomCourt(existant.gagnant)} ${existant.scoreG}-${existant.scoreP} ${nomCourt(existant.perdant)} ?`) ? enregistrer(0, 0) : false),
     });
-  actions.push({ texte: 'Enregistrer', classe: 'principal', action: () => enregistrer(lire(in1), lire(in2)) });
+  actions.push({ texte: 'Enregistrer', classe: 'principal', action: () => (s1 === null || s2 === null ? ((message.textContent = 'Choisissez le pointage des deux joueurs'), false) : enregistrer(s1, s2)) });
 
   const titreType = c.type === 'Saison' ? 'Match de saison' : c.type === 'Finale' ? 'Grande finale' : `Match de ${c.type.toLowerCase()}`;
   modale(
@@ -123,7 +156,7 @@ export function ouvrirSaisie(c: ContexteSaisie): void {
       'form',
       { class: 'saisie', onsubmit: (e: Event) => e.preventDefault() },
       verrou ? h('p', { class: 'erreur' }, verrou) : null,
-      h('div', { class: 'saisie-scores' }, ligne(c.joueur1, in1), h('span', { class: 'contre' }, 'contre'), ligne(c.joueur2, in2)),
+      h('div', { class: 'saisie-scores' }, ligne(c.joueur1, t1), inverser, ligne(c.joueur2, t2)),
       badges,
       message,
       h('div', { class: 'ligne' }, inDate, inHeure),
@@ -131,5 +164,5 @@ export function ouvrirSaisie(c: ContexteSaisie): void {
     ),
     actions,
   );
-  setTimeout(() => in1.focus(), 50);
+  setTimeout(() => (t1.find((b) => !b.disabled) ?? t1[0]).focus(), 50);
 }
