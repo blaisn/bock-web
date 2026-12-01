@@ -2,7 +2,7 @@
 import { divisions, nom, nomCourt } from '../calc';
 import { avis, h, modale } from '../dom';
 import { aujourdhui } from '../format';
-import { TYPES_MATCH, type Joueur, type Tournoi, type TypeMatch } from '../model';
+import { REGLES_CLASSEMENT, regleDe, type RegleClassement, TYPES_MATCH, type Joueur, type Tournoi, type TypeMatch } from '../model';
 import { derniereDivision } from '../engine/divisions';
 import { matchsDuJoueur, matchsDuTournoi } from '../engine/integrite';
 import { store } from '../store';
@@ -31,7 +31,11 @@ function formulaireParametres(t: Partial<Tournoi>) {
   const nbSeries = nombre(t.nbJoueursSeries ?? 8, 0, 16);
   const typeSeries = h('select', null, h('option', { value: 'elimination' }, 'Élimination directe'), h('option', { value: 'ronde' }, 'À la ronde'));
   typeSeries.value = t.typeSeries ?? 'elimination';
-  const delta = h('input', { type: 'checkbox', checked: t.deltaAvantPP ?? false });
+  const regle = h('select', null, REGLES_CLASSEMENT.map((r) => h('option', { value: r.valeur, selected: r.valeur === regleDe({ regleClassement: t.regleClassement, deltaAvantPP: t.deltaAvantPP ?? false }) }, r.libelle)));
+  const detailRegle = h('small');
+  const majDetail = () => (detailRegle.textContent = `Ordre complet : ${REGLES_CLASSEMENT.find((r) => r.valeur === regle.value)!.detail}.`);
+  regle.addEventListener('change', majDetail);
+  majDetail();
   const pts = Object.fromEntries(TYPES_MATCH.map((k) => [k, nombre(t.pointsGagnants?.[k] ?? (k === 'Finale' ? 4 : 3), 1, 9)])) as Record<TypeMatch, HTMLInputElement>;
   const rem = h('textarea', { rows: 3 }, t.remarque ?? '');
   const el = h(
@@ -42,7 +46,7 @@ function formulaireParametres(t: Partial<Tournoi>) {
     champ('Joueurs en séries', nbSeries, 'Normalement 8. Les autres jouent la consolation.'),
     champ('Formule des séries', typeSeries),
     h('fieldset', null, h('legend', null, 'Points pour gagner un match'), h('div', { class: 'ligne' }, TYPES_MATCH.map((k) => champ(k, pts[k])))),
-    h('label', { class: 'case-a-cocher' }, delta, ' Le différentiel (PP − PC) départage avant les points pour'),
+    h('label', { class: 'champ' }, h('span', null, 'Règle de classement'), regle, detailRegle),
     champ('Remarque', rem),
   );
   const lire = (): Omit<Tournoi, 'id'> | string => {
@@ -53,7 +57,8 @@ function formulaireParametres(t: Partial<Tournoi>) {
       lieu: lieu.value.trim(),
       nbJoueursSeries: Number(nbSeries.value) || 0,
       typeSeries: typeSeries.value as Tournoi['typeSeries'],
-      deltaAvantPP: delta.checked,
+      regleClassement: regle.value as RegleClassement,
+      deltaAvantPP: regle.value === 'differentiel',
       pointsGagnants: Object.fromEntries(TYPES_MATCH.map((k) => [k, Number(pts[k].value) || 3])) as Record<TypeMatch, number>,
       remarque: rem.value.trim() || null,
     };

@@ -1,7 +1,7 @@
 // Classement d'une ronde (round robin) : port de bas_Ronde.GetClassement
 //   GetFichesCourantes → GetFichesRelatives → GetFicheVie → tri → GetFicheMinMax → GetMinMax
 
-import type { Match } from '../model';
+import type { Match, RegleClassement } from '../model';
 import {
   type Fiche,
   compareBlanchissages,
@@ -47,11 +47,22 @@ export interface LigneClassement {
   matchsRestants: number;
 }
 
+/**
+ * Règles de classement :
+ *  - 'pp'           : MG, MP, PP, PC, fiche relative, blanchissages, supplémentaires, relatif à vie (Access)
+ *  - 'differentiel' : idem avec le différentiel (PP − PC) avant PP (Access)
+ *  - 'relatif'      : MG, MP, relatif tournoi, PP, PC, relatif à vie, G0, P0, à vie
+ *                     (relatifs : cote puis %, recalculés sur les joueurs encore à égalité)
+ */
+export type { RegleClassement } from '../model';
+
 export interface ParamsClassement {
   /** Joueurs de la ronde, dans l'ordre d'inscription (ordre de départ pour les égalités parfaites) */
   joueurs: number[];
   /** Matchs de la ronde (un seul type) */
   matchs: Match[];
+  /** Règle de classement ; par défaut déduite de deltaAvantPP */
+  regle?: RegleClassement;
   deltaAvantPP: boolean;
   /** Points pour gagner un match de cette ronde (fiche max/min) */
   pointsGagnants: number;
@@ -98,28 +109,82 @@ function compareTournoi(a: LigneClassement, b: LigneClassement, delta: boolean):
   );
 }
 
-/**
- * Dernier bris d'égalité : pour un groupe de joueurs encore à égalité, fiche de leurs matchs
- * ENTRE EUX dans les tournois antérieurs (saison, séries, finale, consolation), triée par
- * cote puis par % des points. Sans aucun match entre eux, cote et % neutres (.500).
- */
-function departagerParVie(groupe: LigneClassement[], matchsAnterieurs: Match[]): LigneClassement[] {
+// ---------- Critères et départage récursif ----------
+
+/** Critère absolu (> 0 si a meilleur) ou relatif (fiche des matchs entre les joueurs du groupe) */
+type Critere = { abs: (a: LigneClassement, b: LigneClassement) => number } | { relatif: 'tournoi' | 'vie' };
+
+const coteOuNeutre = (f: Fiche) => (f.MG + f.MP ? cote(f) : 0.5);
+const pctOuNeutre = (f: Fiche) => (f.PP + f.PC ? pourcentPoints(f) : 0.5);
+/** Comparaison par cote puis % ; sans aucun match : valeurs neutres (.500) */
+const compareCotePct = (a: Fiche, b: Fiche) => coteOuNeutre(a) - coteOuNeutre(b) || pctOuNeutre(a) - pctOuNeutre(b);
+
+/** Fiche des matchs entre les membres d'un groupe (ronde du tournoi ou tournois antérieurs) */
+function fichesEntreEux(groupe: LigneClassement[], matchs: Match[]): Map<number, Fiche> {
   const membres = new Set(groupe.map((l) => l.joueur));
   const fiches = new Map(groupe.map((l) => [l.joueur, ficheVide()]));
-  for (const m of matchsAnterieurs) {
+  for (const m of matchs) {
     if (!membres.has(m.gagnant) || !membres.has(m.perdant)) continue;
     inscrireResultat(fiches.get(m.gagnant)!, m.scoreG, m.scoreP, m.blanchissage, m.supplementaire);
     inscrireResultat(fiches.get(m.perdant)!, m.scoreP, m.scoreG, m.blanchissage, m.supplementaire);
   }
-  for (const l of groupe) l.FVR = fiches.get(l.joueur)!;
-  const coteOuNeutre = (f: Fiche) => (f.MG + f.MP ? cote(f) : 0.5);
-  const pctOuNeutre = (f: Fiche) => (f.PP + f.PC ? pourcentPoints(f) : 0.5);
-  // tri stable : à égalité parfaite, l'ordre d'inscription est conservé
-  return [...groupe].sort((a, b) => coteOuNeutre(b.FVR) - coteOuNeutre(a.FVR) || pctOuNeutre(b.FVR) - pctOuNeutre(a.FVR));
+  return fiches;
 }
 
+/** Découpe une liste triée en suites d'éléments égaux selon `egal` */
+function suites<T>(liste: T[], egal: (a: T, b: T) => boolean): T[][] {
+  const r: T[][] = [];
+  for (const x of liste) {
+    const der = r[r.length - 1];
+    if (der && egal(der[0], x)) der.push(x);
+    else r.push([x]);
+  }
+  return r;
+}
+
+/**
+ * Ordonne un groupe de joueurs selon les critères à partir de l'indice k.
+ * Un critère relatif est calculé entre les seuls membres du groupe ; s'il scinde le groupe,
+ * il est recalculé entre les membres de chaque sous-groupe encore à égalité (comme l'UEFA).
+ * Les égalités parfaites gardent l'ordre d'inscription (tri stable).
+ */
+function ordonner(groupe: LigneClassement[], criteres: Critere[], k: number, matchsTournoi: Match[], matchsVie: Match[]): LigneClassement[] {
+  if (groupe.length < 2 || k >= criteres.length) return groupe;
+  const c = criteres[k];
+  if ('abs' in c) {
+    const tries = [...groupe].sort((a, b) => -c.abs(a, b));
+    return suites(tries, (a, b) => c.abs(a, b) === 0).flatMap((g) => ordonner(g, criteres, k + 1, matchsTournoi, matchsVie));
+  }
+  const fiches = fichesEntreEux(groupe, c.relatif === 'tournoi' ? matchsTournoi : matchsVie);
+  for (const l of groupe) l[c.relatif === 'tournoi' ? 'FR' : 'FVR'] = fiches.get(l.joueur)!;
+  const val = (l: LigneClassement) => fiches.get(l.joueur)!;
+  const tries = [...groupe].sort((a, b) => -compareCotePct(val(a), val(b)));
+  return suites(tries, (a, b) => compareCotePct(val(a), val(b)) === 0).flatMap((g) =>
+    // Pas de séparation : critère suivant. Séparation partielle : on recalcule entre les restants.
+    g.length === groupe.length ? ordonner(g, criteres, k + 1, matchsTournoi, matchsVie) : ordonner(g, criteres, k, matchsTournoi, matchsVie),
+  );
+}
+
+/** Ordre de la règle « relatif » */
+const CRITERES_RELATIF: Critere[] = [
+  { abs: (a, b) => a.FC.MG - b.FC.MG },
+  { abs: (a, b) => b.FC.MP - a.FC.MP },
+  { relatif: 'tournoi' },
+  { abs: (a, b) => a.FC.PP - b.FC.PP },
+  { abs: (a, b) => b.FC.PC - a.FC.PC },
+  { relatif: 'vie' },
+  { abs: (a, b) => a.FC.G0 - b.FC.G0 },
+  { abs: (a, b) => b.FC.P0 - a.FC.P0 },
+  { abs: (a, b) => compareCotePct(a.FV, b.FV) },
+];
+
+/** MG puis MP seulement : seuls critères prévisibles avant la fin de la saison avec la règle « relatif » */
+const compareMgMp = (a: Fiche, b: Fiche) => a.MG - b.MG || b.MP - a.MP;
+
 export function calculerClassement(p: ParamsClassement): LigneClassement[] {
-  const { joueurs, deltaAvantPP: delta } = p;
+  const { joueurs } = p;
+  const regle: RegleClassement = p.regle ?? (p.deltaAvantPP ? 'differentiel' : 'pp');
+  const delta = regle === 'differentiel';
   const res = tableauResultats(joueurs, p.matchs);
   const n = joueurs.length;
 
@@ -148,6 +213,16 @@ export function calculerClassement(p: ParamsClassement): LigneClassement[] {
     };
   });
 
+  // Matchs effectivement retenus dans le tableau (un par paire)
+  const matchsRonde: Match[] = [];
+  for (const [a, adv] of res) for (const [b, r] of adv) if (a < b && r.pp !== r.pc) matchsRonde.push({ tournoi: 0, type: 'Saison', gagnant: r.pp > r.pc ? a : b, perdant: r.pp > r.pc ? b : a, scoreG: Math.max(r.pp, r.pc), scoreP: Math.min(r.pp, r.pc), blanchissage: r.blanchissage, supplementaire: r.supplementaire });
+  const matchsVie = p.matchsAnterieurs ?? [];
+
+  if (regle === 'relatif') {
+    // Règle « relatif » : critères successifs, fiches relatives recalculées par groupe
+    const ordre = ordonner(lignes, CRITERES_RELATIF, 0, matchsRonde, matchsVie);
+    lignes.splice(0, lignes.length, ...ordre);
+  } else {
   // 2. Fiches relatives : pour chaque groupe à égalité sur la fiche courante,
   //    fiche des matchs joués entre les membres du groupe seulement.
   const groupes = new Map<string, LigneClassement[]>();
@@ -170,11 +245,9 @@ export function calculerClassement(p: ParamsClassement): LigneClassement[] {
   // 3. Tri (stable : les égalités parfaites gardent l'ordre d'inscription)
   lignes.sort((a, b) => -compareTournoi(a, b, delta));
   // Groupes encore à égalité : départagés par leurs matchs entre eux des tournois antérieurs
-  for (let i = 0; i < lignes.length; ) {
-    let k = i + 1;
-    while (k < lignes.length && compareTournoi(lignes[i], lignes[k], delta) === 0) k++;
-    if (k - i > 1) lignes.splice(i, k - i, ...departagerParVie(lignes.slice(i, k), p.matchsAnterieurs ?? []));
-    i = k;
+  // (cote puis %, recalculés entre les restants si le groupe se scinde)
+  const ordre = suites(lignes, (a, b) => compareTournoi(a, b, delta) === 0).flatMap((g) => ordonner(g, [{ relatif: 'vie' }], 0, matchsRonde, matchsVie));
+  lignes.splice(0, lignes.length, ...ordre);
   }
   lignes.forEach((l, i) => {
     l.rangCalcule = i + 1;
@@ -198,9 +271,20 @@ export function calculerClassement(p: ParamsClassement): LigneClassement[] {
   }
 
   // 5. Meilleur et pire rang possibles
+  const toutJoue = lignes.every((l) => l.matchsRestants === 0);
   lignes.forEach((li, i) => {
     let meilleur = 0;
     let pire = 0;
+    if (regle === 'relatif') {
+      // Toujours vrai : seuls MG et MP se prédisent ; à égalité, tout reste possible.
+      if (toutJoue) meilleur = pire = i;
+      else
+        lignes.forEach((lj, j) => {
+          if (i === j) return;
+          if (compareMgMp(li.MX, lj.MN) < 0) meilleur++; // j finira sûrement devant i
+          if (compareMgMp(li.MN, lj.MX) <= 0) pire++; // j peut finir devant i
+        });
+    } else
     lignes.forEach((lj, j) => {
       if (i === j) return;
       const jTermine = fichesEgales(lj.MX, lj.MN);

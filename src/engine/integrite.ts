@@ -73,6 +73,7 @@ export function verifierIntegrite(data: BockData): string[] {
     if (!t.lieu?.trim()) e.push(`Tournoi no ${t.id} : lieu manquant.`);
     if (!Number.isInteger(t.nbJoueursSeries) || t.nbJoueursSeries < 0) e.push(`Tournoi no ${t.id} : nombre de joueurs en séries invalide.`);
     if (t.typeSeries !== 'elimination' && t.typeSeries !== 'ronde') e.push(`Tournoi no ${t.id} : formule des séries invalide.`);
+    if (t.regleClassement !== undefined && !['pp', 'differentiel', 'relatif'].includes(t.regleClassement)) e.push(`Tournoi no ${t.id} : règle de classement inconnue.`);
     for (const k of TYPES_MATCH) if (!entierPositif(t.pointsGagnants?.[k])) e.push(`Tournoi no ${t.id} : points pour gagner (${k}) invalides.`);
     const ci = t.championsInscrits;
     if (ci) for (const [k, v] of Object.entries(ci)) if (v != null && !joueurs.has(v)) e.push(`Tournoi no ${t.id} : champion ${k} inscrit inexistant (#${v}).`);

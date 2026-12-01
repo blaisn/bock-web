@@ -76,16 +76,12 @@ Les déploiements suivants (`scripts/deployer.sh NOM-DU-BUCKET`, sans `--avec-do
 
 ## Règles reprises d'Access
 
-- **Classement de saison** :
-  1. victoires, puis défaites ;
-  2. différentiel, si l'option « différentiel avant PP » est cochée ;
-  3. points pour, puis points contre ;
-  4. fiche relative (matchs entre les joueurs à égalité seulement) ;
-  5. blanchissages (courants, puis relatifs) ;
-  6. supplémentaires (courants, puis relatifs) ;
-  7. **matchs à vie entre les joueurs encore à égalité** : tous les matchs (saison, séries, finale, consolation) des tournois antérieurs entre ces joueurs seulement, triés par cote puis par % des points ; sans aucun match entre eux, valeurs neutres (.500) et ordre d'inscription. Cette règle remplace la comparaison des fiches à vie complètes d'Access, dont le code n'a pas pu être récupéré et qui favorisait l'ancienneté.
-  
-  Un **rang forcé** peut remplacer le rang calculé.
+- **Classement de saison** : la règle se choisit **par tournoi** (Réglages du tournoi → « Règle de classement »). Les tournois importés d'Access gardent la leur ; un nouveau tournoi reprend celle du précédent.
+  1. **MG, MP, PP, PC, fiche relative** (Access) : victoires, défaites, points pour, points contre, fiche relative, blanchissages, supplémentaires, puis matchs à vie entre les joueurs encore à égalité (cote, puis %).
+  2. **MG, MP, différentiel, PP, PC, fiche relative** (Access) : idem, avec le différentiel (PP − PC) avant les points pour.
+  3. **MG, MP, fiche relative, PP, PC** : victoires, défaites, fiche relative du tournoi (cote, puis %), points pour, points contre, fiche relative à vie (cote, puis %), blanchissages donnés (plus = mieux), puis subis (moins = mieux), et fiche à vie complète (cote, puis %). Quand une fiche relative scinde un groupe en partie, elle est recalculée entre les joueurs encore à égalité, comme le fait l'UEFA. Avec cette règle, les rangs possibles et les statuts C / s / X ne reposent que sur les victoires et défaites, pour être toujours vrais.
+
+  Dans toutes les règles, les matchs à vie entre joueurs à égalité ignorent les absences de confrontation : sans aucun match entre eux, valeurs neutres (.500), puis ordre d'inscription. Un **rang forcé** peut remplacer le rang calculé.
 - **Statuts** : C = champion assuré, s = assuré des séries, X = éliminé. Ils sont calculés à partir des fiches minimale et maximale encore possibles.
 - **Séries** : tableau de placement 1-8, 4-5, 2-7, 3-6. Il est complété jusqu'à la puissance de 2 suivante, avec des laissez-passer quand il manque des joueurs. Le dernier match est la **Finale**.
 - **Consolation** : même tableau pour les joueurs classés après les séries. S'il y a moins de deux joueurs, il n'y a pas de consolation.

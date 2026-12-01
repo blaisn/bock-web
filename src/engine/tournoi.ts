@@ -1,6 +1,6 @@
 // Calculs au niveau d'un tournoi : classement de saison, tableaux, champions
 
-import type { BockData, Match, Tournoi, TypeMatch } from '../model';
+import { type BockData, type Match, regleDe, type Tournoi, type TypeMatch } from '../model';
 import { construireTableau, rangsTableau, type Tableau } from './bracket';
 import { calculerClassement, type LigneClassement } from './classement';
 import { type Fiche, ficheVide, inscrireResultat } from './fiche';
@@ -60,7 +60,8 @@ export function classementRonde(data: BockData, id: number, type: 'Saison' | 'SÃ
   return calculerClassement({
     joueurs,
     matchs: matchsTournoi(data, id, [type]),
-    deltaAvantPP: t.deltaAvantPP,
+    regle: regleDe(t),
+    deltaAvantPP: regleDe(t) === 'differentiel',
     pointsGagnants: t.pointsGagnants[type],
     fichesVie: fichesVieAvant(data, t.date),
     matchsAnterieurs: matchsAvant(data, t.date),
