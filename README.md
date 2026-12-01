@@ -83,7 +83,7 @@ Les déploiements suivants (`scripts/deployer.sh NOM-DU-BUCKET`, sans `--avec-do
   4. fiche relative (matchs entre les joueurs à égalité seulement) ;
   5. blanchissages (courants, puis relatifs) ;
   6. supplémentaires (courants, puis relatifs) ;
-  7. fiche à vie des tournois antérieurs.
+  7. **matchs à vie entre les joueurs encore à égalité** : tous les matchs (saison, séries, finale, consolation) des tournois antérieurs entre ces joueurs seulement, triés par cote puis par % des points ; sans aucun match entre eux, valeurs neutres (.500) et ordre d'inscription. Cette règle remplace la comparaison des fiches à vie complètes d'Access, dont le code n'a pas pu être récupéré et qui favorisait l'ancienneté.
   
   Un **rang forcé** peut remplacer le rang calculé.
 - **Statuts** : C = champion assuré, s = assuré des séries, X = éliminé. Ils sont calculés à partir des fiches minimale et maximale encore possibles.

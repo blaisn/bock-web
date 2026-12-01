@@ -172,11 +172,12 @@ export function vueGrille(t: Tournoi, type: 'Saison' | 'Séries', joueurs: numbe
 
 // ---------- Classement ----------
 
-type ModeFiche = 'FC' | 'FR' | 'FV' | 'MN' | 'MX';
+type ModeFiche = 'FC' | 'FR' | 'FV' | 'FVR' | 'MN' | 'MX';
 const MODES: [ModeFiche, string, string][] = [
   ['FC', 'Courante', 'Tous les matchs de la ronde'],
   ['FR', 'Relative', 'Matchs entre joueurs à égalité seulement (bris d’égalité)'],
-  ['FV', 'À vie', 'Tournois antérieurs (dernier bris d’égalité)'],
+  ['FV', 'À vie', 'Tous les matchs des tournois antérieurs (information)'],
+  ['FVR', 'Entre eux (à vie)', 'Dernier bris d’égalité : matchs des tournois antérieurs entre les joueurs encore à égalité (cote, puis %)'],
   ['MN', 'Minimale', 'Si le joueur perd tous ses matchs restants'],
   ['MX', 'Maximale', 'Si le joueur gagne tous ses matchs restants'],
 ];
@@ -217,7 +218,7 @@ export function vueClassement(t: Tournoi, cl: LigneClassement[], type: 'Saison' 
           ),
         ),
       ),
-      h('p', { class: 'legende' }, qualifies ? `Les ${qualifies} premiers participent aux séries (trait sous le dernier qualifié). ` : '', 'C = champion assuré · s = assuré des séries · X = éliminé des séries. ', 'Bris d’égalité : victoires, défaites, ', t.deltaAvantPP ? 'différentiel, ' : '', 'points pour, points contre, puis fiche relative, blanchissages, supplémentaires et fiche à vie.'),
+      h('p', { class: 'legende' }, qualifies ? `Les ${qualifies} premiers participent aux séries (trait sous le dernier qualifié). ` : '', 'C = champion assuré · s = assuré des séries · X = éliminé des séries. ', 'Bris d’égalité : victoires, défaites, ', t.deltaAvantPP ? 'différentiel, ' : '', 'points pour, points contre, puis fiche relative, blanchissages, supplémentaires et, en dernier, matchs à vie entre les joueurs encore à égalité (cote, puis %).'),
     );
   };
   rendre();

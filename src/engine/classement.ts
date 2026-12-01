@@ -6,11 +6,12 @@ import {
   type Fiche,
   compareBlanchissages,
   compareFiche,
-  compareFicheVie,
+  cote,
   compareSupplementaires,
   ficheVide,
   fichesEgales,
   inscrireResultat,
+  pourcentPoints,
 } from './fiche';
 
 export type Statut = 'C' | 's' | 'X' | ' ';
@@ -21,8 +22,14 @@ export interface LigneClassement {
   FC: Fiche;
   /** Fiche relative (matchs contre les joueurs à égalité seulement) */
   FR: Fiche;
-  /** Fiche à vie (tournois antérieurs) */
+  /** Fiche à vie (tournois antérieurs, tous les adversaires) — affichage seulement */
   FV: Fiche;
+  /**
+   * Fiche à vie « entre eux » : matchs des tournois antérieurs (tous types) contre les
+   * autres joueurs encore à égalité. Dernier bris d'égalité (cote, puis %). Vide si le
+   * joueur n'est pas dans un groupe à égalité.
+   */
+  FVR: Fiche;
   /** Fiche minimale possible (perd tous les matchs restants) */
   MN: Fiche;
   /** Fiche maximale possible (gagne tous les matchs restants) */
@@ -50,6 +57,8 @@ export interface ParamsClassement {
   pointsGagnants: number;
   /** Fiche à vie de chaque joueur (tournois antérieurs) */
   fichesVie?: Map<number, Fiche>;
+  /** Matchs des tournois antérieurs (tous types) : dernier bris d'égalité entre joueurs à égalité */
+  matchsAnterieurs?: Match[];
   rangsForces?: Map<number, number>;
   /** Nombre de qualifiés pour les séries (statut s / X) */
   nbQualifies?: number;
@@ -77,16 +86,36 @@ function tableauResultats(joueurs: number[], matchs: Match[]): Map<number, Map<n
   return res;
 }
 
-function compareGlobale(a: LigneClassement, b: LigneClassement, delta: boolean): number {
+/** Bris d'égalité tirés du tournoi lui-même (repris d'Access) */
+function compareTournoi(a: LigneClassement, b: LigneClassement, delta: boolean): number {
   return (
     compareFiche(a.FC, b.FC, delta) ||
     compareFiche(a.FR, b.FR, delta) ||
     compareBlanchissages(a.FC, b.FC) ||
     compareBlanchissages(a.FR, b.FR) ||
     compareSupplementaires(a.FC, b.FC) ||
-    compareSupplementaires(a.FR, b.FR) ||
-    compareFicheVie(a.FV, b.FV, delta)
+    compareSupplementaires(a.FR, b.FR)
   );
+}
+
+/**
+ * Dernier bris d'égalité : pour un groupe de joueurs encore à égalité, fiche de leurs matchs
+ * ENTRE EUX dans les tournois antérieurs (saison, séries, finale, consolation), triée par
+ * cote puis par % des points. Sans aucun match entre eux, cote et % neutres (.500).
+ */
+function departagerParVie(groupe: LigneClassement[], matchsAnterieurs: Match[]): LigneClassement[] {
+  const membres = new Set(groupe.map((l) => l.joueur));
+  const fiches = new Map(groupe.map((l) => [l.joueur, ficheVide()]));
+  for (const m of matchsAnterieurs) {
+    if (!membres.has(m.gagnant) || !membres.has(m.perdant)) continue;
+    inscrireResultat(fiches.get(m.gagnant)!, m.scoreG, m.scoreP, m.blanchissage, m.supplementaire);
+    inscrireResultat(fiches.get(m.perdant)!, m.scoreP, m.scoreG, m.blanchissage, m.supplementaire);
+  }
+  for (const l of groupe) l.FVR = fiches.get(l.joueur)!;
+  const coteOuNeutre = (f: Fiche) => (f.MG + f.MP ? cote(f) : 0.5);
+  const pctOuNeutre = (f: Fiche) => (f.PP + f.PC ? pourcentPoints(f) : 0.5);
+  // tri stable : à égalité parfaite, l'ordre d'inscription est conservé
+  return [...groupe].sort((a, b) => coteOuNeutre(b.FVR) - coteOuNeutre(a.FVR) || pctOuNeutre(b.FVR) - pctOuNeutre(a.FVR));
 }
 
 export function calculerClassement(p: ParamsClassement): LigneClassement[] {
@@ -106,6 +135,7 @@ export function calculerClassement(p: ParamsClassement): LigneClassement[] {
       FC,
       FR: ficheVide(),
       FV: p.fichesVie?.get(j) ?? ficheVide(),
+      FVR: ficheVide(),
       MN: ficheVide(),
       MX: ficheVide(),
       rangCalcule: 0,
@@ -138,7 +168,14 @@ export function calculerClassement(p: ParamsClassement): LigneClassement[] {
   }
 
   // 3. Tri (stable : les égalités parfaites gardent l'ordre d'inscription)
-  lignes.sort((a, b) => -compareGlobale(a, b, delta));
+  lignes.sort((a, b) => -compareTournoi(a, b, delta));
+  // Groupes encore à égalité : départagés par leurs matchs entre eux des tournois antérieurs
+  for (let i = 0; i < lignes.length; ) {
+    let k = i + 1;
+    while (k < lignes.length && compareTournoi(lignes[i], lignes[k], delta) === 0) k++;
+    if (k - i > 1) lignes.splice(i, k - i, ...departagerParVie(lignes.slice(i, k), p.matchsAnterieurs ?? []));
+    i = k;
+  }
   lignes.forEach((l, i) => {
     l.rangCalcule = i + 1;
     const force = p.rangsForces?.get(l.joueur);

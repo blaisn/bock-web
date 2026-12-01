@@ -22,6 +22,12 @@ export function matchsTournoi(data: BockData, id: number, types?: TypeMatch[]): 
   return data.matchs.filter((m) => m.tournoi === id && (!types || types.includes(m.type)));
 }
 
+/** Matchs (tous types) des tournois antérieurs à `date` */
+export function matchsAvant(data: BockData, date: string): Match[] {
+  const anterieurs = new Set(data.tournois.filter((t) => t.date < date).map((t) => t.id));
+  return data.matchs.filter((m) => anterieurs.has(m.tournoi));
+}
+
 /** Fiche à vie de chaque joueur pour tous les matchs (tous types) des tournois antérieurs à `date`. */
 export function fichesVieAvant(data: BockData, date: string): Map<number, Fiche> {
   const anterieurs = new Set(data.tournois.filter((t) => t.date < date).map((t) => t.id));
@@ -57,6 +63,7 @@ export function classementRonde(data: BockData, id: number, type: 'Saison' | 'S�
     deltaAvantPP: t.deltaAvantPP,
     pointsGagnants: t.pointsGagnants[type],
     fichesVie: fichesVieAvant(data, t.date),
+    matchsAnterieurs: matchsAvant(data, t.date),
     rangsForces,
     nbQualifies: type === 'Saison' ? t.nbJoueursSeries : 1,
   });

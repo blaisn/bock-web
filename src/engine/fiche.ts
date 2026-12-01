@@ -90,15 +90,6 @@ export function compareSupplementaires(a: Fiche, b: Fiche): number {
   return 0;
 }
 
-/**
- * Fiche à vie (tournois antérieurs) : dernier bris d'égalité.
- * Le code Access de CompareFicheVie n'a pas pu être récupéré ; on compare
- * la fiche comme les autres (victoires, défaites, points...).
- */
-export function compareFicheVie(a: Fiche, b: Fiche, deltaAvantPP: boolean): number {
-  return compareFiche(a, b, deltaAvantPP);
-}
-
 /** Cote : proportion de matchs gagnés (0 à 1). */
 export function cote(f: Pick<Fiche, 'MG' | 'MP'>): number {
   const n = f.MG + f.MP;
