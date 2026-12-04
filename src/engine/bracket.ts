@@ -72,6 +72,31 @@ export function construireTableau(type: 'Séries' | 'Consolation', tetes: number
   const rondes: MatchTableau[][] = [];
   let precedents: Case[] = ordre.map(caseTete);
   for (let r = 1; r <= nbRondes; r++) {
+    // Un match enregistré à une position où on attendait d'autres joueurs (Access avait
+    // classé autrement) : les joueurs attendus là prennent la place laissée libre ailleurs
+    // dans la ronde, pour qu'aucun joueur n'apparaisse deux fois.
+    precedents = [...precedents];
+    const joueurDe = (c: Case) => (c.etat === 'joueur' ? c.joueur : undefined);
+    const nb = precedents.length / 2;
+    for (let j = 1; j <= nb; j++) {
+      const m = enregistres.get(`${r}-${j}`);
+      if (!m) continue;
+      const cellules = [2 * j - 2, 2 * j - 1];
+      for (const p of [m.gagnant, m.perdant]) {
+        if (cellules.some((i) => joueurDe(precedents[i]) === p)) continue;
+        const ailleurs = precedents.findIndex((c, i) => {
+          if (joueurDe(c) !== p) return false;
+          const mk = enregistres.get(`${r}-${Math.floor(i / 2) + 1}`);
+          return !(mk && (mk.gagnant === p || mk.perdant === p));
+        });
+        const libre = cellules.find((i) => {
+          const x = joueurDe(precedents[i]);
+          return x !== m.gagnant && x !== m.perdant;
+        });
+        if (ailleurs < 0 || libre === undefined) continue;
+        [precedents[ailleurs], precedents[libre]] = [precedents[libre], precedents[ailleurs]];
+      }
+    }
     const ronde: MatchTableau[] = [];
     const vainqueurs: Case[] = [];
     for (let j = 1; j <= precedents.length / 2; j++) {

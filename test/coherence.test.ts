@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { BockData } from '../src/model';
-import { contexteTournoi, participantsTournoi, resultatJoueur } from '../src/engine/tournoi';
+import { contexteTournoi, participantsTournoi, resultatJoueur, tableauTournoi } from '../src/engine/tournoi';
 
 const data: BockData = JSON.parse(readFileSync(new URL('../data-import/bock.json', import.meta.url), 'utf8'));
 const contextes = data.tournois.map((t) => contexteTournoi(data, t.id));
@@ -48,5 +48,20 @@ describe('Résultats par tournoi', () => {
     expect(titres(3, 'champSeries')).toEqual([1, 28, 34]); // 1987 : séries à la ronde incomplètes, champion inscrit
     expect(titres(3, 'champConsolation')).toEqual([3, 19, 27]); // 1989 : champion inscrit
     expect(titres(14, 'champConsolation')).toContain(4); // 1990 : champion inscrit
+  });
+});
+
+describe('Tableaux à élimination', () => {
+  it("aucun joueur n'apparaît deux fois dans une même ronde", () => {
+    const doublons: string[] = [];
+    for (const t of data.tournois)
+      for (const type of ['Séries', 'Consolation'] as const) {
+        const tb = tableauTournoi(data, t.id, type);
+        tb?.rondes.forEach((ronde, i) => {
+          const vus = ronde.flatMap((m) => [m.haut, m.bas]).flatMap((c) => (c.etat === 'joueur' ? [c.joueur] : []));
+          if (new Set(vus).size !== vus.length) doublons.push(`T${t.id} ${type} ronde ${i + 1}`);
+        });
+      }
+    expect(doublons).toEqual([]);
   });
 });
