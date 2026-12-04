@@ -97,6 +97,10 @@ export function construireTableau(type: 'Séries' | 'Consolation', tetes: number
         [precedents[ailleurs], precedents[libre]] = [precedents[libre], precedents[ailleurs]];
       }
     }
+    // Le joueur au-dessus, le laissez-passer en dessous
+    for (let i = 0; i < precedents.length; i += 2)
+      if (precedents[i].etat === 'vide' && precedents[i + 1].etat === 'joueur')
+        [precedents[i], precedents[i + 1]] = [precedents[i + 1], precedents[i]];
     const ronde: MatchTableau[] = [];
     const vainqueurs: Case[] = [];
     for (let j = 1; j <= precedents.length / 2; j++) {
