@@ -2,6 +2,7 @@
 import { nom, nomCourt } from '../calc';
 import { avis, h, modale } from '../dom';
 import { blocageMatch } from '../engine/integrite';
+import { participantsTournoi } from '../engine/tournoi';
 import { estBlanchissage, estSupplementaire, scoreParDefaut, scoreValide } from '../engine/regles';
 import { maintenantLocal } from '../format';
 import type { BockData, Match, TypeMatch } from '../model';
@@ -26,18 +27,19 @@ export function trouverMatch(d: BockData, c: ContexteSaisie): Match | undefined 
   });
 }
 
-export function ouvrirSaisie(c: ContexteSaisie): void {
+export function ouvrirSaisie(depart: ContexteSaisie): void {
+  // Les joueurs se choisissent dans la fenêtre : on part de ceux qui étaient affichés
+  const c: ContexteSaisie = { ...depart };
   const t = store.data.tournois.find((x) => x.id === c.tournoi)!;
   const max = t.pointsGagnants[c.type];
-  const existant = trouverMatch(store.data, c);
-  const verrou = existant ? blocageMatch(store.data, existant) : undefined;
-  const s1Init = existant ? (existant.gagnant === c.joueur1 ? existant.scoreG : existant.scoreP) : '';
-  const s2Init = existant ? (existant.gagnant === c.joueur2 ? existant.scoreG : existant.scoreP) : '';
-  const dh = existant?.dateHeure || maintenantLocal();
+  const tableau = !!c.ronde;
+  const participants = participantsTournoi(store.data, c.tournoi).sort((a, b) => nomCourt(a).localeCompare(nomCourt(b), 'fr'));
+  let existant: Match | undefined;
+  let verrou: string | undefined;
 
   // Pointages choisis par tuiles (null = rien de choisi)
-  let s1: number | null = s1Init === '' ? null : Number(s1Init);
-  let s2: number | null = s2Init === '' ? null : Number(s2Init);
+  let s1: number | null = null;
+  let s2: number | null = null;
   const valeurs = Array.from({ length: max + 2 }, (_, i) => i);
   const permis = (v: number, autre: number | null) =>
     autre === null || (scoreValide(max, v, autre) && !(v === 0 && autre === 0));
@@ -52,11 +54,33 @@ export function ouvrirSaisie(c: ContexteSaisie): void {
     );
   const t1 = tuiles(1);
   const t2 = tuiles(2);
-  const inDate = h('input', { type: 'date', value: dh.slice(0, 10) });
-  const inHeure = h('input', { type: 'time', value: dh.slice(11, 16) });
-  const inRem = h('textarea', { rows: 2, placeholder: 'Remarque (facultatif)' }, existant?.remarque ?? '');
+  const inDate = h('input', { type: 'date' });
+  const inHeure = h('input', { type: 'time' });
+  const inRem = h('textarea', { rows: 2, placeholder: 'Remarque (facultatif)' });
   const badges = h('div', { class: 'badges' });
   const message = h('div', { class: 'erreur' });
+  const avisVerrou = h('p', { class: 'erreur' });
+  const avisExistant = h('div', { class: 'saisie-etat' });
+
+  const selecteur = (cote: 1 | 2) => {
+    const sel = h(
+      'select',
+      { class: 'saisie-nom', 'aria-label': `Joueur ${cote}` },
+      h('option', { value: '' }, '— Joueur —'),
+      ...participants.map((j) => h('option', { value: j, title: nom(j) }, nomCourt(j))),
+    ) as HTMLSelectElement;
+    sel.value = String(cote === 1 ? c.joueur1 : c.joueur2);
+    sel.addEventListener('change', () => {
+      const v = sel.value === '' ? NaN : Number(sel.value);
+      if (cote === 1) c.joueur1 = v;
+      else c.joueur2 = v;
+      recharger();
+    });
+    return sel;
+  };
+  const sel1 = selecteur(1);
+  const sel2 = selecteur(2);
+  const joueursChoisis = () => Number.isInteger(c.joueur1) && Number.isInteger(c.joueur2) && c.joueur1 !== c.joueur2;
 
   const majTuiles = (liste: HTMLButtonElement[], moi: number | null, autre: number | null) => {
     for (const b of liste) {
@@ -72,6 +96,7 @@ export function ouvrirSaisie(c: ContexteSaisie): void {
     majTuiles(t2, s2, s1);
     badges.replaceChildren();
     message.textContent = '';
+    if (Number.isInteger(c.joueur1) && c.joueur1 === c.joueur2) message.textContent = 'Choisissez deux joueurs différents';
     if (s1 === null || s2 === null) return;
     if (!scoreValide(max, s1, s2)) message.textContent = `Pointage invalide pour un match à ${max} points`;
     if (estBlanchissage(max, s1, s2)) badges.append(h('span', { class: 'badge blanchissage' }, 'Blanchissage'));
@@ -96,16 +121,43 @@ export function ouvrirSaisie(c: ContexteSaisie): void {
       majBadges();
     },
   }, '⇄');
-  majBadges();
 
-  const ligne = (j: number, liste: HTMLButtonElement[]) =>
+  /** Relit le match enregistré pour les joueurs (ou la position du tableau) choisis. */
+  const recharger = () => {
+    existant = tableau || joueursChoisis() ? trouverMatch(store.data, c) : undefined;
+    verrou = existant ? blocageMatch(store.data, existant) : undefined;
+    const pointage = (j: number) =>
+      existant && (existant.gagnant === j || existant.perdant === j) ? (existant.gagnant === j ? existant.scoreG : existant.scoreP) : null;
+    s1 = pointage(c.joueur1);
+    s2 = pointage(c.joueur2);
+    if (s1 === null || s2 === null) s1 = s2 = null;
+    const dh = existant?.dateHeure || maintenantLocal();
+    if (existant || !inDate.value) {
+      inDate.value = dh.slice(0, 10);
+      inHeure.value = dh.slice(11, 16);
+    }
+    inRem.value = existant?.remarque ?? '';
+    avisVerrou.textContent = verrou ?? '';
+    avisVerrou.style.display = verrou ? '' : 'none';
+    avisExistant.textContent = existant
+      ? `Match enregistré : ${nomCourt(existant.gagnant)} ${existant.scoreG}-${existant.scoreP} ${nomCourt(existant.perdant)}`
+      : joueursChoisis() ? 'Nouveau match' : '';
+    if (boutonSupprimer) boutonSupprimer.style.visibility = existant ? '' : 'hidden';
+    majBadges();
+  };
+
+  const ligne = (sel: HTMLSelectElement, liste: HTMLButtonElement[], cote: number) =>
     h('div', { class: 'saisie-joueur' },
-      h('span', { class: 'saisie-nom', title: nom(j) }, nomCourt(j)),
-      h('div', { class: 'tuiles', role: 'group', 'aria-label': `Pointage de ${nom(j)}` }, ...liste));
+      sel,
+      h('div', { class: 'tuiles', role: 'group', 'aria-label': `Pointage du joueur ${cote}` }, ...liste));
 
   const enregistrer = (a: number, b: number): boolean => {
     if (verrou) {
       avis(verrou, 'erreur');
+      return false;
+    }
+    if (!joueursChoisis()) {
+      message.textContent = 'Choisissez deux joueurs différents';
       return false;
     }
     if (!scoreValide(max, a, b)) {
@@ -137,17 +189,35 @@ export function ouvrirSaisie(c: ContexteSaisie): void {
       d.matchs.push(m);
     });
   };
+  const enregistrerChoix = (): boolean =>
+    s1 === null || s2 === null ? ((message.textContent = 'Choisissez le pointage des deux joueurs'), false) : enregistrer(s1, s2);
 
   const actions: Parameters<typeof modale>[2] = [
-    { texte: 'Annuler', action: () => {} },
-  ];
-  if (existant)
-    actions.unshift({
+    {
       texte: 'Supprimer le match',
       classe: 'danger',
-      action: () => (confirm(`Supprimer le match ${nomCourt(existant.gagnant)} ${existant.scoreG}-${existant.scoreP} ${nomCourt(existant.perdant)} ?`) ? enregistrer(0, 0) : false),
+      action: () => {
+        const ex = existant;
+        if (!ex) return false;
+        return confirm(`Supprimer le match ${nomCourt(ex.gagnant)} ${ex.scoreG}-${ex.scoreP} ${nomCourt(ex.perdant)} ?`) ? enregistrer(0, 0) : false;
+      },
+    },
+    { texte: 'Annuler', action: () => {} },
+  ];
+  if (!tableau)
+    actions.push({
+      texte: 'Enregistrer et suivant',
+      action: () => {
+        if (!enregistrerChoix()) return false;
+        avis(`Enregistré : ${nomCourt(c.joueur1)} ${s1}-${s2} ${nomCourt(c.joueur2)}`);
+        c.joueur1 = c.joueur2 = NaN;
+        sel1.value = sel2.value = '';
+        recharger();
+        sel1.focus();
+        return false;
+      },
     });
-  actions.push({ texte: 'Enregistrer', classe: 'principal', action: () => (s1 === null || s2 === null ? ((message.textContent = 'Choisissez le pointage des deux joueurs'), false) : enregistrer(s1, s2)) });
+  actions.push({ texte: 'Enregistrer', classe: 'principal', action: enregistrerChoix });
 
   const titreType = c.type === 'Saison' ? 'Match de saison' : c.type === 'Finale' ? 'Grande finale' : `Match de ${c.type.toLowerCase()}`;
   modale(
@@ -155,8 +225,9 @@ export function ouvrirSaisie(c: ContexteSaisie): void {
     h(
       'form',
       { class: 'saisie', onsubmit: (e: Event) => e.preventDefault() },
-      verrou ? h('p', { class: 'erreur' }, verrou) : null,
-      h('div', { class: 'saisie-scores' }, ligne(c.joueur1, t1), inverser, ligne(c.joueur2, t2)),
+      avisVerrou,
+      h('div', { class: 'saisie-scores' }, ligne(sel1, t1, 1), inverser, ligne(sel2, t2, 2)),
+      avisExistant,
       badges,
       message,
       h('div', { class: 'ligne' }, inDate, inHeure),
@@ -164,5 +235,7 @@ export function ouvrirSaisie(c: ContexteSaisie): void {
     ),
     actions,
   );
+  const boutonSupprimer = [...document.querySelectorAll<HTMLButtonElement>('dialog.modale .modale-actions .danger')].pop();
+  recharger();
   setTimeout(() => (t1.find((b) => !b.disabled) ?? t1[0]).focus(), 50);
 }

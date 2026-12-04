@@ -749,6 +749,23 @@ dialog.modale h2 {
   font-weight: 650;
   font-size: 1.4rem;
 }
+select.saisie-nom {
+  font-family: inherit;
+  color: var(--encre);
+  background: var(--papier);
+  border: 1px solid var(--ligne);
+  border-radius: 8px;
+  padding: 0.15rem 0.6rem;
+  text-align: center;
+  cursor: pointer;
+  max-width: 100%;
+}
+.saisie-etat {
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--encre-douce);
+  min-height: 1.2em;
+}
 .tuiles {
   display: flex;
   flex-wrap: wrap;
