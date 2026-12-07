@@ -36,7 +36,7 @@ export function pageTournois(): Child {
           'a',
           { href: `#/t/${t.id}`, class: `carte-tournoi ${i === 0 ? 'recent' : ''}` },
           h('div', { class: 'ct-numero', title: `Tournoi no ${t.id}` }, t.id),
-          h('div', { class: 'ct-corps' }, h('div', { class: 'ct-lieu' }, t.lieu, enCours && i === 0 ? h('span', { class: 'pastille' }, 'en cours') : null), h('div', { class: 'ct-details' }, `${dateCourte(t.date)} · ${nb} joueurs`)),
+          h('div', { class: 'ct-corps' }, h('div', { class: 'ct-lieu' }, t.lieu, enCours && i === 0 ? h('span', { class: 'pastille' }, 'en cours') : null), h('div', { class: 'ct-details' }, `${dateCourte(t.date)} · ${nb} joueurs`), t.remarque?.trim() ? h('div', { class: 'ct-remarque' }, t.remarque.trim()) : null),
           h(
             'div',
             { class: 'ct-champions' },
@@ -64,6 +64,7 @@ export function pageJoueurs(): Child {
     { titre: 'Rang moy.', aide: 'Rang de saison moyen ramené sur 10 (rang ÷ participants × 10)', num: true, cle: (x) => -(x.s?.rangMoyen ?? 99), rendu: (x) => (x.s?.participations ? x.s.rangMoyen.toFixed(1) : '') },
     ...colonnesFiche<LigneJoueur>((x) => x.s?.fiche ?? ficheVide()),
     ...colonnesTitres<LigneJoueur>((x) => x.s),
+    { titre: 'Remarque', cle: (x) => x.j.remarque?.trim() ?? '', rendu: (x) => x.j.remarque?.trim() ?? '', classe: 'col-remarque' },
   ];
   if (store.saisie) colonnes.push({ titre: '', rendu: (x) => h('button', { type: 'button', class: 'lien', onclick: () => editerJoueur(x.j) }, 'modifier') });
   return h(

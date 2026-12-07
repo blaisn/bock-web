@@ -37,7 +37,7 @@ Il existe quatre copies des données, chacune avec un rôle précis.
 | --- | --- | --- |
 | `data-import/bock.json` | **Référence de la conversion Access.** Utilisée seulement par les tests, avec `access-valeurs.json`. | Le script d'export, une fois. L'application ne l'écrit jamais. |
 | `public/bock.json` | **Données de départ du site.** Copie identique de `data-import/bock.json`, copiée dans `dist/` au build. | Personne, sauf pour réinitialiser l'historique. |
-| `bock.json` dans le bucket | **Copie officielle partagée**, lue par les téléphones toutes les 30 secondes. | `deployer.sh --avec-donnees` (premier déploiement), puis le PC de saisie à chaque publication. |
+| `bock.json` dans le bucket | **Copie officielle partagée**, lue par les téléphones toutes les 30 secondes. | `npm run deploy -- --avec-donnees` (premier déploiement), puis le PC de saisie à chaque publication. |
 | Stockage du navigateur (`localStorage`, clé `bock.donnees`) | **Copie de travail du poste de saisie.** C'est elle qui fait foi. | Chaque saisie sur le PC. Elle est publiée ensuite vers le bucket. |
 
 À noter :
@@ -72,7 +72,7 @@ data-import ──(copie)──► public ──(build + --avec-donnees, 1 fois)
                               └──(publication à chaque saisie)──► bucket ──► téléphones
 ```
 
-Les déploiements suivants (`scripts/deployer.sh NOM-DU-BUCKET`, sans `--avec-donnees`) n'envoient jamais `bock.json` : les résultats publiés par le PC ne sont pas touchés.
+Les déploiements suivants (`npm run deploy`, sans `--avec-donnees`) n'envoient jamais `bock.json` : les résultats publiés par le PC ne sont pas touchés.
 
 ## Règles reprises d'Access
 
@@ -132,11 +132,12 @@ Des divisions (essentiellement géographiques) peuvent être définies dans ⚙ 
    ```
    Le script garde les ACL publiques bloquées, désactive les ACL (« propriétaire du bucket appliqué ») et applique `aws/politique-bucket.json`. N'utilisez pas les ACL (« Rendre public ») : une ACL est attachée à un objet, et chaque publication ou déploiement remplace l'objet par un nouveau, privé. La politique, elle, couvre tous les objets, présents et futurs.
 2. **Ajouter le CORS** (`aws/cors.json`). Il n'est requis que si le site est servi depuis une autre adresse que `https://NOM-DU-BUCKET.s3.REGION.amazonaws.com`, par exemple le point de terminaison « website » ou CloudFront.
-3. **Premier déploiement**, qui envoie aussi les données historiques :
+3. **Premier déploiement**, qui envoie aussi les données historiques. Le nom du bucket se lit dans le fichier `.env` (non versionné) :
    ```bash
-   scripts/deployer.sh NOM-DU-BUCKET --avec-donnees
+   cp .env.example .env          # puis y inscrire S3_BUCKET=nom-du-bucket
+   npm run deploy -- --avec-donnees
    ```
-   Pour les déploiements suivants, omettre `--avec-donnees` : sinon les résultats publiés par le PC seraient écrasés.
+   Pour les déploiements suivants, simplement `npm run deploy` : sans `--avec-donnees`, sinon les résultats publiés par le PC seraient écrasés. Le script (`scripts/deployer.mjs`) fait le build, envoie `dist/` avec l'AWS CLI et affiche l'adresse du site. Il exige Node 20.6 ou plus récent (option `--env-file`).
 4. **Adresse à utiliser** : `https://NOM-DU-BUCKET.s3.REGION.amazonaws.com/index.html`. Elle est en HTTPS, ce qui est nécessaire au fonctionnement hors ligne, et c'est la même origine que la publication, donc aucun CORS n'est requis.
 5. **Clé de publication** : créer un utilisateur IAM avec la seule politique `aws/politique-publication.json` (`s3:PutObject` sur `bock.json`), puis générer une clé d'accès.
 6. **Sur le PC de saisie** : ouvrir le site, aller dans ⚙ Réglages, cliquer « Activer le mode saisie », puis entrer le bucket, la région et la clé. Cliquer « Enregistrer et publier ».
