@@ -36,7 +36,7 @@ export function pageTournois(): Child {
           'a',
           { href: `#/t/${t.id}`, class: `carte-tournoi ${i === 0 ? 'recent' : ''}` },
           h('div', { class: 'ct-numero', title: `Tournoi no ${t.id}` }, t.id),
-          h('div', { class: 'ct-corps' }, h('div', { class: 'ct-lieu' }, t.lieu, enCours && i === 0 ? h('span', { class: 'pastille' }, 'en cours') : null), h('div', { class: 'ct-details' }, `${dateCourte(t.date)} · ${nb} joueurs`)),
+          h('div', { class: 'ct-corps' }, h('div', { class: 'ct-lieu' }, t.lieu, enCours && i === 0 ? h('span', { class: 'pastille' }, 'en cours') : null), h('div', { class: 'ct-details' }, `${dateCourte(t.date)} · ${nb} joueurs`), t.remarque?.trim() ? h('div', { class: 'ct-remarque' }, t.remarque.trim()) : null),
           h(
             'div',
             { class: 'ct-champions' },

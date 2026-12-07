@@ -667,6 +667,14 @@ ul.participants {
   font-size: 0.8rem;
   color: var(--encre-douce);
 }
+.ct-remarque {
+  margin-top: 0.3rem;
+  font-size: 0.82rem;
+  font-style: italic;
+  color: var(--encre-douce);
+  white-space: pre-line;
+  line-height: 1.35;
+}
 .ct-champions {
   display: grid;
   justify-items: end;
