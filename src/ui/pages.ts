@@ -64,6 +64,7 @@ export function pageJoueurs(): Child {
     { titre: 'Rang moy.', aide: 'Rang de saison moyen ramené sur 10 (rang ÷ participants × 10)', num: true, cle: (x) => -(x.s?.rangMoyen ?? 99), rendu: (x) => (x.s?.participations ? x.s.rangMoyen.toFixed(1) : '') },
     ...colonnesFiche<LigneJoueur>((x) => x.s?.fiche ?? ficheVide()),
     ...colonnesTitres<LigneJoueur>((x) => x.s),
+    { titre: 'Remarque', cle: (x) => x.j.remarque?.trim() ?? '', rendu: (x) => x.j.remarque?.trim() ?? '', classe: 'col-remarque' },
   ];
   if (store.saisie) colonnes.push({ titre: '', rendu: (x) => h('button', { type: 'button', class: 'lien', onclick: () => editerJoueur(x.j) }, 'modifier') });
   return h(
