@@ -6,10 +6,10 @@ import {
   abonner,
   desabonner,
   envoyerMessages,
-  estIOS,
   etatAppareil,
   joueursSuivis,
   notificationsConfigurees,
+  raisonNonSupporte,
 } from '../notifications';
 import { champ } from './commun';
 
@@ -41,7 +41,11 @@ async function contenuAppareil(rafraichir: () => Promise<void>): Promise<Child[]
         ),
       ];
     case 'non supporté':
-      return [h('p', null, 'Ce navigateur ne permet pas les notifications web.', estIOS() ? ' Mettez l’iPhone à jour (iOS 16.4 ou plus récent).' : '')];
+      return [
+        h('p', { class: 'avertissement' }, 'Cet appareil ne peut pas recevoir les notifications pour l’instant.'),
+        h('p', null, raisonNonSupporte),
+        h('div', { class: 'boutons' }, h('button', { type: 'button', onclick: () => void rafraichir() }, 'Vérifier de nouveau')),
+      ];
     case 'refusé':
       return [h('p', { class: 'avertissement' }, 'Les notifications sont bloquées pour ce site. Autorisez-les dans les réglages du navigateur (ou de l’application), puis revenez ici.')];
   }

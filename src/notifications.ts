@@ -27,19 +27,41 @@ export function joueursSuivis(): number[] {
   }
 }
 
-async function enregistrement(): Promise<ServiceWorkerRegistration | undefined> {
+/** Enregistrement du service worker ; au premier lancement il peut tarder quelques secondes. */
+async function enregistrement(delai = 15000): Promise<ServiceWorkerRegistration | undefined> {
   if (!('serviceWorker' in navigator)) return undefined;
-  return Promise.race([navigator.serviceWorker.ready, new Promise<undefined>((ok) => setTimeout(() => ok(undefined), 4000))]);
+  return Promise.race([navigator.serviceWorker.ready, new Promise<undefined>((ok) => setTimeout(() => ok(undefined), delai))]);
 }
+
+/** Raison précise pour laquelle cet appareil ne peut pas recevoir de notifications (affichée telle quelle). */
+export let raisonNonSupporte = '';
 
 export async function etatAppareil(): Promise<EtatAppareil> {
   if (!notificationsConfigurees()) return 'non configuré';
   // Sur iPhone, Web Push n'existe que dans l'application ajoutée à l'écran d'accueil
   if (estIOS() && !estInstallee()) return 'installer';
-  if (!window.isSecureContext || !('PushManager' in window) || !('Notification' in window) || !('serviceWorker' in navigator)) return 'non supporté';
+  if (!window.isSecureContext) {
+    raisonNonSupporte = `La page est ouverte en ${location.protocol.replace(':', '')} (${location.host}) : les notifications exigent l’adresse https du site, …s3.REGION.amazonaws.com/index.html. Ouvrez cette adresse et ajoutez-la à l’écran d’accueil.`;
+    return 'non supporté';
+  }
+  if (!('serviceWorker' in navigator)) {
+    raisonNonSupporte = `Ce navigateur n’offre pas de service worker.`;
+    return 'non supporté';
+  }
+  if (!('PushManager' in window) || !('Notification' in window)) {
+    const absents = ['PushManager', 'Notification'].filter((x) => !(x in window)).join(' et ');
+    raisonNonSupporte = `Ce navigateur n’offre pas les notifications web (${absents} absent${absents.includes(' et ') ? 's' : ''}).`;
+    return 'non supporté';
+  }
   if (Notification.permission === 'denied') return 'refusé';
   const reg = await enregistrement();
-  if (!reg) return 'non supporté';
+  if (!reg) {
+    const regs = await navigator.serviceWorker.getRegistrations().catch(() => []);
+    raisonNonSupporte = regs.length
+      ? 'Le service worker n’est pas encore actif. Fermez complètement l’application (glisser vers le haut), rouvrez-la, puis revenez ici.'
+      : 'Le service worker n’est pas installé sur cet appareil (il s’installe à la première ouverture du site en https). Fermez et rouvrez l’application, puis revenez ici.';
+    return 'non supporté';
+  }
   const abo = await reg.pushManager.getSubscription();
   return abo && joueursSuivis().length ? 'actif' : 'inactif';
 }
