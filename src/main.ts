@@ -1,6 +1,7 @@
 import './style.css';
 import { h, vider, type Child } from './dom';
 import { ilYa } from './format';
+import { rafraichirAbonnement } from './notifications';
 import { store, urlDonnees } from './store';
 import { pageFace, pageJoueur, pageJoueurs, pageMatchs, pageTournois, pageVie } from './ui/pages';
 import { pageDivision, pageDivisions } from './ui/divisions';
@@ -171,6 +172,10 @@ if ('serviceWorker' in navigator) {
       .then(() => ('caches' in window ? caches.keys() : []))
       .then((cles) => Promise.all(cles.filter((k) => k.startsWith('bock-')).map((k) => caches.delete(k))));
   } else {
-    navigator.serviceWorker.register('sw.js').catch((e) => console.warn('Service worker non enregistré', e));
+    navigator.serviceWorker
+      .register('sw.js')
+      // Téléphone abonné : la Lambda garde l'abonnement à jour
+      .then(() => (store.saisie ? undefined : rafraichirAbonnement()))
+      .catch((e) => console.warn('Service worker ou notifications', e));
   }
 }

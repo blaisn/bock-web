@@ -6,6 +6,7 @@ import { renumeroterTournois, verifierIntegrite } from '../engine/integrite';
 import { signalerErreurs, store } from '../store';
 import { champ, titre } from './commun';
 import { sectionDivisions } from './divisionsReglages';
+import { sectionNotificationsAppareil, sectionNotificationsSaisie } from './notificationsReglages';
 
 export function pageReglages(): Child {
   const d = store.data;
@@ -18,6 +19,7 @@ export function pageReglages(): Child {
       titre('Réglages'),
       h('p', null, 'Cet appareil est en ', h('b', null, 'lecture seule'), ' : il affiche les résultats publiés et se met à jour automatiquement toutes les 30 secondes.'),
       h('p', { class: 'discret' }, resume, store.derniereLecture ? ` · dernière lecture ${ilYa(store.derniereLecture)}` : '', store.erreurLecture ? ` · erreur : ${store.erreurLecture}` : ''),
+      sectionNotificationsAppareil(),
       h('h2', null, 'Sauvegarde'),
       h('div', { class: 'boutons' }, h('button', { type: 'button', onclick: exporter }, 'Télécharger les données (JSON)')),
       h(
@@ -134,6 +136,7 @@ export function pageReglages(): Child {
       ? h('p', { class: 'avertissement' }, 'Cette page est ouverte en http : la publication et le mode hors ligne exigent l’adresse https du bucket (…s3.REGION.amazonaws.com/index.html).')
       : null,
     store.config.dernierePublication ? h('p', { class: 'discret' }, `Dernière publication : ${ilYa(store.config.dernierePublication)} (${dateCourte(store.config.dernierePublication)})`) : null,
+    sectionNotificationsSaisie(),
     sectionDivisions(),
     h('h2', null, 'Sauvegardes'),
     h(

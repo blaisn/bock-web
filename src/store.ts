@@ -7,6 +7,8 @@ import { AwsClient } from 'aws4fetch';
 import { h, modale } from './dom';
 import { verifierIntegrite } from './engine/integrite';
 import type { BockData } from './model';
+import { messagesNotification } from './engine/notifications';
+import { envoyerMessages, notificationsConfigurees } from './notifications';
 
 const CLE_DONNEES = 'bock.donnees';
 const CLE_CONFIG = 'bock.config';
@@ -41,6 +43,8 @@ export interface Config {
   saisie: boolean;
   autoPublier: boolean;
   s3?: ConfigS3;
+  /** Notifications : secret partagé avec la Lambda (réservé au PC de saisie) */
+  notif?: { secret: string };
   /** Horodatage des données publiées en dernier */
   dernierePublication?: string;
   /** Horodatage des données lors de la dernière publication réussie */
@@ -285,6 +289,7 @@ class Store {
       return false;
     }
     const version = this.data.modifie;
+    const apres = structuredClone(this.data);
     this.etatPublication = 'publication…';
     this.notifier();
     try {
@@ -295,9 +300,12 @@ class Store {
         );
       const aws = new AwsClient({ accessKeyId: s3.accessKeyId, secretAccessKey: s3.secretAccessKey, region: s3.region, service: 's3' });
       const url = `https://${s3.bucket}.s3.${s3.region}.amazonaws.com/${s3.cle.split('/').map(encodeURIComponent).join('/')}`;
+      // Version publiée jusqu'ici : base de comparaison pour les notifications
+      const secret = this.config.notif?.secret;
+      const avant = secret && notificationsConfigurees() ? await lirePublie(url) : undefined;
       const r = await aws.fetch(url, {
         method: 'PUT',
-        body: JSON.stringify(this.data),
+        body: JSON.stringify(apres),
         headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache' },
       });
       if (!r.ok) throw new Error(messageS3(r.status, await r.text()));
@@ -308,6 +316,7 @@ class Store {
       this.erreurPublication = undefined;
       this.majEtat();
       this.notifier();
+      if (secret && avant) void this.envoyerNotifications(avant, apres, secret);
       return true;
     } catch (e) {
       console.error('Publication échouée', e);
@@ -321,8 +330,36 @@ class Store {
     }
   }
 
+  /** Résultat du dernier envoi de notifications (affiché dans les réglages) */
+  bilanNotifications?: string;
+  erreurNotifications?: string;
+
+  private async envoyerNotifications(avant: BockData, apres: BockData, secret: string): Promise<void> {
+    const messages = messagesNotification(avant, apres);
+    if (!messages.length) return;
+    try {
+      const r = await envoyerMessages(messages, secret);
+      this.bilanNotifications = `${new Date().toISOString()}|${messages.length} message(s), ${r.envoyes} notification(s) envoyée(s)${r.expires ? `, ${r.expires} abonnement(s) expiré(s) retiré(s)` : ''}${r.echecs ? `, ${r.echecs} échec(s)` : ''}`;
+      this.erreurNotifications = undefined;
+    } catch (e) {
+      console.error('Notifications non envoyées', e);
+      this.erreurNotifications = e instanceof Error ? e.message : String(e);
+    }
+    this.notifier();
+  }
+
   arreter(): void {
     if (this.minuterie) clearInterval(this.minuterie);
+  }
+}
+
+/** Lit la version publiée (lecture publique du bucket) ; undefined si elle est inaccessible. */
+async function lirePublie(url: string): Promise<BockData | undefined> {
+  try {
+    const r = await fetch(`${url}?t=${Date.now()}`, { cache: 'no-store' });
+    return r.ok ? ((await r.json()) as BockData) : undefined;
+  } catch {
+    return undefined;
   }
 }
 
