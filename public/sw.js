@@ -3,10 +3,17 @@
 // - bock.json et index.html : réseau d'abord, cache en secours
 // - autres fichiers (JS, CSS, icônes) : cache d'abord
 // Changer ce numéro purge les anciens caches chez tous les utilisateurs
-const CACHE = 'bock-v3';
+const CACHE = 'bock-v4';
 
+// Pré-cache : chaque fichier séparément, sans faire échouer l'installation.
+// (Pas « ./ » : à la racine du bucket, S3 répond 403, la politique ne permettant pas de lister.)
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './favicon.svg'])).then(() => self.skipWaiting()));
+  e.waitUntil(
+    caches
+      .open(CACHE)
+      .then((c) => Promise.all(['./index.html', './favicon.svg'].map((f) => c.add(f).catch((err) => console.warn('Pré-cache', f, err)))))
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener('activate', (e) => {
