@@ -28,6 +28,8 @@ npm run build      # dist/
 | `data-import/` | Données exportées d'Access (`bock.json`) et valeurs de référence pour les tests |
 | `public/bock.json` | Données initiales, déployées une seule fois |
 | `aws/` | Politiques IAM et bucket, configuration CORS |
+| `src/engine/notifications.ts` | Ce qui a changé au classement entre deux publications : messages des notifications |
+| `lambda/` | Fonction Lambda des notifications : abonnements (DynamoDB) et envoi Web Push |
 
 ## Les fichiers `bock.json`
 
@@ -143,6 +145,41 @@ Des divisions (essentiellement géographiques) peuvent être définies dans ⚙ 
 6. **Sur le PC de saisie** : ouvrir le site, aller dans ⚙ Réglages, cliquer « Activer le mode saisie », puis entrer le bucket, la région et la clé. Cliquer « Enregistrer et publier ».
 
 La clé IAM est conservée dans le navigateur du PC seulement. Comme sa seule permission est d'écrire `bock.json`, une fuite ne permettrait, au pire, que de remplacer les résultats. Téléchargez une sauvegarde de temps en temps (⚙ Réglages → « Télécharger une sauvegarde »).
+
+## Notifications
+
+Un téléphone peut suivre un ou plusieurs joueurs. Il reçoit une notification quand le **rang**, le **rang possible** (minimal et maximal) ou le **statut** (C, s, x) d'un joueur suivi change, en saison et dans les séries jouées à la ronde. Une seule notification par joueur reste affichée : la nouvelle remplace la précédente.
+
+**Fonctionnement**
+
+```
+Téléphone ──(abonner : joueurs suivis)──► Lambda ──► DynamoDB
+PC ──(publication)──► S3
+PC ──(messages déjà rédigés, x-bock-secret)──► Lambda ──(Web Push)──► téléphones qui suivent ces joueurs
+```
+
+- **Les règles sont dans l'application** : le PC compare la version publiée précédente de `bock.json` avec la nouvelle (`src/engine/notifications.ts`, testé avec Vitest). Il rédige les messages, puis les envoie à la Lambda.
+- **La Lambda ne fait qu'enregistrer et pousser.** Elle a trois routes : `/abonner`, `/desabonner` et `/notifier`. La route `/notifier` exige le secret.
+- **Après une saisie hors ligne**, la publication suivante compare avec la dernière version publiée : un seul résumé part, pas une notification par match.
+
+**Mise en place** (une fois, avec l'AWS CLI à jour et `S3_BUCKET` dans `.env`)
+
+```bash
+npm run notifications:configurer   # table, rôle, fonction, URL publique ; écrit VITE_NOTIF_URL et VITE_VAPID_PUBLIC dans .env
+npm run deploy                     # le site embarque l'adresse de la Lambda et la clé publique
+```
+
+Le script affiche un **secret**. Sur le PC de saisie, inscrivez-le dans ⚙ Réglages → Notifications, puis utilisez « Envoyer un test à tous les abonnés ». Le script se relance sans risque : il réutilise les clés VAPID et le secret existants. Si le code de la fonction change, `npm run deploy:lambda` suffit.
+
+**Sur les téléphones** : ⚙ Réglages → Notifications, cocher les joueurs, puis « Activer les notifications ».
+- **Android (Chrome)** : rien d'autre à faire.
+- **iPhone** : il faut iOS 16.4 ou plus récent, et ajouter d'abord le site à l'écran d'accueil (Safari → Partager → « Sur l'écran d'accueil »), puis l'ouvrir depuis son icône. La page l'explique quand elle est ouverte dans Safari.
+
+**Sécurité et coûts**
+- **Clé privée VAPID et secret** : ils ne sont que dans la Lambda, et le secret est aussi dans le navigateur du PC.
+- **`/abonner`** : public, puisque les téléphones n'ont pas de clé. La route valide tout ce qu'elle reçoit, et la Lambda ne garde que l'abonnement et les numéros des joueurs suivis.
+- **Abonnements expirés** : ils sont effacés au premier envoi refusé.
+- **Coûts** : quelques centaines d'appels par année restent dans l'offre gratuite de Lambda et de DynamoDB.
 
 ## Le soir du tournoi
 

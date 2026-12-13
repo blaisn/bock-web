@@ -1438,3 +1438,29 @@ td.membres {
   min-width: 9em;
   max-width: 18em;
 }
+
+/* Notifications */
+.notif-joueurs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: 0.25rem 0.8rem;
+  margin: 0.6rem 0 0.9rem;
+}
+.notif-joueur {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0;
+  cursor: pointer;
+}
+.notif-joueur input {
+  width: 1.15rem;
+  height: 1.15rem;
+  accent-color: var(--ambre);
+}
+.notif-etat.actif {
+  color: var(--encre);
+}
+.notif-etapes li {
+  margin: 0.3rem 0;
+}

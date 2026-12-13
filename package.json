@@ -9,15 +9,22 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "deploy": "npm run build && node --env-file=.env scripts/deployer.mjs"
+    "deploy": "npm run build && node --env-file=.env scripts/deployer.mjs",
+    "notifications:configurer": "node --env-file=.env scripts/configurer-notifications.mjs",
+    "deploy:lambda": "node --env-file=.env scripts/configurer-notifications.mjs --code"
   },
   "dependencies": {
     "aws4fetch": "^1.0.20"
   },
   "devDependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1189.0",
     "@types/node": "^26.6.7",
+    "@types/web-push": "^3.6.4",
+    "esbuild": "^0.28.2",
+    "fflate": "^0.8.4",
     "typescript": "^7.0.2",
     "vite": "^8.3.8",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.1",
+    "web-push": "^3.6.7"
   }
 }

@@ -1,8 +1,9 @@
-// Service worker : permet au poste de saisie de fonctionner sans connexion.
+// Service worker : permet au poste de saisie de fonctionner sans connexion,
+// et affiche les notifications des joueurs suivis.
 // - bock.json et index.html : réseau d'abord, cache en secours
 // - autres fichiers (JS, CSS, icônes) : cache d'abord
 // Changer ce numéro purge les anciens caches chez tous les utilisateurs
-const CACHE = 'bock-v2';
+const CACHE = 'bock-v3';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './favicon.svg'])).then(() => self.skipWaiting()));
@@ -50,4 +51,38 @@ self.addEventListener('fetch', (e) => {
       ),
     );
   }
+});
+
+// Notification reçue de la Lambda : { titre, texte, tag, url }
+self.addEventListener('push', (e) => {
+  let m = {};
+  try {
+    m = e.data ? e.data.json() : {};
+  } catch {
+    m = { texte: e.data ? e.data.text() : '' };
+  }
+  e.waitUntil(
+    self.registration.showNotification(m.titre || 'Bock', {
+      body: m.texte || '',
+      // Même tag : la notification d'un joueur remplace sa précédente
+      tag: m.tag || 'bock',
+      renotify: true,
+      icon: 'icone-192.png',
+      badge: 'badge-96.png',
+      data: { url: m.url || '#/' },
+    }),
+  );
+});
+
+// Toucher la notification : ouvre (ou ramène) le site sur la page concernée
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const cible = new URL('index.html' + (e.notification.data?.url || '#/'), self.registration.scope).href;
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((fenetres) => {
+      const f = fenetres.find((c) => c.url.startsWith(self.registration.scope));
+      if (f) return f.navigate(cible).then((c) => (c || f).focus()).catch(() => f.focus());
+      return self.clients.openWindow(cible);
+    }),
+  );
 });
