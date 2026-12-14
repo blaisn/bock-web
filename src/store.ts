@@ -44,7 +44,7 @@ export interface Config {
   autoPublier: boolean;
   s3?: ConfigS3;
   /** Notifications : secret partagé avec la Lambda (réservé au PC de saisie) */
-  notif?: { secret: string };
+  notif?: { secret: string; suspendues?: boolean };
   /** Horodatage des données publiées en dernier */
   dernierePublication?: string;
   /** Horodatage des données lors de la dernière publication réussie */
@@ -301,7 +301,7 @@ class Store {
       const aws = new AwsClient({ accessKeyId: s3.accessKeyId, secretAccessKey: s3.secretAccessKey, region: s3.region, service: 's3' });
       const url = `https://${s3.bucket}.s3.${s3.region}.amazonaws.com/${s3.cle.split('/').map(encodeURIComponent).join('/')}`;
       // Version publiée jusqu'ici : base de comparaison pour les notifications
-      const secret = this.config.notif?.secret;
+      const secret = this.config.notif?.suspendues ? undefined : this.config.notif?.secret;
       const avant = secret && notificationsConfigurees() ? await lirePublie(url) : undefined;
       const r = await aws.fetch(url, {
         method: 'PUT',

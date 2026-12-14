@@ -125,7 +125,7 @@ export function sectionNotificationsSaisie(): Child {
           class: 'principal',
           onclick: () => {
             const v = secret.value.trim();
-            store.sauverConfig({ notif: v ? { secret: v } : undefined });
+            store.sauverConfig({ notif: v ? { secret: v, suspendues: store.config.notif?.suspendues } : undefined });
             avis(v ? 'Secret enregistré : les notifications partiront avec les publications' : 'Notifications désactivées sur ce poste');
           },
         },
@@ -149,7 +149,24 @@ export function sectionNotificationsSaisie(): Child {
         'Envoyer un test à tous les abonnés',
       ),
     ),
-    store.erreurNotifications ? h('p', { class: 'avertissement' }, h('b', null, 'Dernier envoi échoué : '), store.erreurNotifications) : null,
+    store.config.notif?.secret
+      ? h(
+          'label',
+          { class: `notif-suspendre${store.config.notif.suspendues ? ' suspendues' : ''}` },
+          h('input', {
+            type: 'checkbox',
+            checked: !!store.config.notif.suspendues,
+            onchange: (e: Event) => {
+              const suspendues = (e.target as HTMLInputElement).checked;
+              store.sauverConfig({ notif: { ...store.config.notif!, suspendues } });
+              avis(suspendues ? '🔕 Notifications suspendues : les publications n’en enverront pas' : '🔔 Notifications réactivées');
+            },
+          }),
+          ' 🔕 Suspendre les notifications (pendant des tests)',
+          store.config.notif.suspendues ? h('span', { class: 'discret' }, ' · aucune notification ne part avec les publications') : null,
+        )
+      : null,
+        store.erreurNotifications ? h('p', { class: 'avertissement' }, h('b', null, 'Dernier envoi échoué : '), store.erreurNotifications) : null,
     quand ? h('p', { class: 'discret' }, `Dernier envoi : ${ilYa(quand)} (${dateCourte(quand)}) · ${bilan}`) : null,
   );
 }

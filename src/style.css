@@ -1464,3 +1464,23 @@ td.membres {
 .notif-etapes li {
   margin: 0.3rem 0;
 }
+.notif-suspendre {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin: 0.6rem 0;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--ligne);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.notif-suspendre input {
+  width: 1.15rem;
+  height: 1.15rem;
+  accent-color: var(--ambre);
+}
+.notif-suspendre.suspendues {
+  border-color: var(--ambre);
+  background: color-mix(in srgb, var(--ambre) 12%, transparent);
+}
