@@ -109,6 +109,18 @@ export function sectionNotificationsSaisie(): Child {
     );
   const secret = h('input', { type: 'password', value: store.config.notif?.secret ?? '', autocomplete: 'off' }) as HTMLInputElement;
   const [quand, bilan] = store.bilanNotifications?.split('|') ?? [];
+  const nomJoueur = (id: number) => {
+    const j = store.data.joueurs.find((x) => x.id === id);
+    return j ? j.nomCourt || j.nom : `#${id}`;
+  };
+  const cible = h(
+    'select',
+    { 'aria-label': 'Destinataires du test', title: 'Seuls les appareils qui suivent ce joueur reçoivent le test' },
+    h('option', { value: '' }, 'Tous les abonnés'),
+    ...[...store.data.joueurs]
+      .sort((a, b) => (a.nomCourt || a.nom).localeCompare(b.nomCourt || b.nom, 'fr'))
+      .map((j) => h('option', { value: j.id }, `Abonnés de ${j.nomCourt || j.nom}`)),
+  ) as HTMLSelectElement;
   return h(
     'section',
     { class: 'notif' },
@@ -131,6 +143,11 @@ export function sectionNotificationsSaisie(): Child {
         },
         'Enregistrer',
       ),
+    ),
+    h(
+      'div',
+      { class: 'boutons notif-test' },
+      cible,
       h(
         'button',
         {
@@ -138,15 +155,22 @@ export function sectionNotificationsSaisie(): Child {
           onclick: async () => {
             const v = secret.value.trim();
             if (!v) return avis('Inscrivez d’abord le secret', 'erreur');
+            const joueur = cible.value === '' ? undefined : Number(cible.value);
+            const qui = joueur === undefined ? 'tous les abonnés' : nomJoueur(joueur);
             try {
-              const r = await envoyerMessages([{ titre: 'Bock · test', texte: 'Les notifications fonctionnent 🎯', tag: 'bock-test', url: '#/' }], v);
-              avis(`Test envoyé à ${r.envoyes} appareil(s)${r.expires ? ` · ${r.expires} abonnement(s) expiré(s) retiré(s)` : ''}`);
+              const r = await envoyerMessages(
+                [{ ...(joueur !== undefined ? { joueur } : {}), titre: `Bock · test${joueur !== undefined ? ` (${qui})` : ''}`, texte: 'Les notifications fonctionnent 🎯', tag: 'bock-test', url: '#/' }],
+                v,
+              );
+              const expires = r.expires ? ` · ${r.expires} abonnement(s) expiré(s) retiré(s)` : '';
+              if (r.envoyes === 0 && joueur !== undefined) avis(`Aucun appareil abonné ne suit ${qui}${expires}`, 'erreur');
+              else avis(`Test envoyé à ${r.envoyes} appareil(s)${joueur !== undefined ? ` qui suivent ${qui}` : ''}${expires}`);
             } catch (e) {
               avis(`Test refusé : ${e instanceof Error ? e.message : e}`, 'erreur');
             }
           },
         },
-        'Envoyer un test à tous les abonnés',
+        'Envoyer un test',
       ),
     ),
     store.config.notif?.secret

@@ -1484,3 +1484,12 @@ td.membres {
   border-color: var(--ambre);
   background: color-mix(in srgb, var(--ambre) 12%, transparent);
 }
+.notif-test select {
+  font: inherit;
+  color: var(--encre);
+  background: var(--papier);
+  border: 1px solid var(--ligne);
+  border-radius: 8px;
+  padding: 0.35rem 0.5rem;
+  max-width: 100%;
+}
