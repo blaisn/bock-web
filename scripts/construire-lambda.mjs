@@ -12,7 +12,7 @@ await build({
   outfile: 'dist-lambda/index.js',
   bundle: true,
   platform: 'node',
-  target: 'node22',
+  target: 'node24',
   format: 'cjs',
   external: ['@aws-sdk/*'],
   legalComments: 'none',

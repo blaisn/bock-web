@@ -112,7 +112,7 @@ if (existante) {
   if (roleNeuf) await attendre(10000); // un rôle tout neuf met quelques secondes à être utilisable
   const args = [
     'lambda', 'create-function', '--function-name', NOM,
-    '--runtime', 'nodejs22.x', '--architectures', 'arm64', '--handler', 'index.handler',
+    '--runtime', 'nodejs24.x', '--architectures', 'arm64', '--handler', 'index.handler',
     '--role', role.Arn, '--zip-file', zip, '--timeout', '30', '--memory-size', '256',
     '--environment', environnement, ...R,
   ];
